@@ -40,6 +40,17 @@ export const isUi = (el) => el.hasAttribute('data-gloss-ui');
 export const isMdScript = (el) => el.matches('script[type="text/markdown"]');
 export const isFigure = (el) => el.matches('figure[data-gloss-figure]');
 
+// Links that leave the page open in a new tab (without giving the new page access to this one).
+// In-page links (#section) and non-navigating schemes are left alone.
+function newTabLinks(scope) {
+  for (const a of scope.querySelectorAll('a[href], a[*|href]')) {
+    const href = (a.getAttribute('href') ?? a.getAttribute('xlink:href') ?? '').trim();
+    if (!href || href.startsWith('#') || /^(javascript|data|blob):/i.test(href)) continue;
+    a.setAttribute('target', '_blank');
+    a.setAttribute('rel', 'noopener noreferrer');
+  }
+}
+
 export function renderAll(root) {
   const md = createMarkdown();
   let n = 0;
@@ -56,6 +67,9 @@ export function renderAll(root) {
       renderFigure(el);
     }
   }
+  // everything in the document, including captions and raw HTML; figures keep their diagrams in a shadow root
+  newTabLinks(root);
+  for (const host of root.querySelectorAll('.gl-figure-host')) if (host.shadowRoot) newTabLinks(host.shadowRoot);
 }
 
 // Diagram CSS is written for a standalone page (:root/body selectors, @font-face). Inside a shadow root

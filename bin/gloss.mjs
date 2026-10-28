@@ -164,7 +164,7 @@ ${svg}
       console.log(`[${c.status}] ${c.id}  block=${c.anchor?.block}${c.author ? `  by ${c.author}` : ''}`);
       if (c.anchor?.quote) console.log(`  quote:   "${c.anchor.quote}"`);
       else console.log('  target:  whole figure');
-      console.log(`  comment: ${c.body}`);
+      console.log(`  comment: ${c.body}${c.edited ? '  (edited by the author after posting)' : ''}`);
       for (const r of c.replies || []) console.log(`  reply (${r.author}): ${r.body}`);
       if (c.status === 'done') console.log(`  resolved by ${c.resolvedBy}${c.resolution ? `: ${c.resolution}` : ''}`);
       const ctx = sourceContext(blocks, c);

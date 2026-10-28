@@ -67,6 +67,13 @@ function wrap(block, start, end, cid, cls) {
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // button with an icon and a text label (the label span is the last child so it can be re-labelled)
 const iconBtn = (name, text, cls) => { const b = el('button', cls || null); b.append(icon(name, 14), el('span', null, text)); return b; };
+// Enter confirms, Shift+Enter inserts a newline (the textarea default), Esc cancels.
+// The Enter that commits an IME composition (CJK input) must not confirm, hence the isComposing check.
+const enterKeys = (onConfirm, onCancel) => (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onConfirm(); }
+  else if (e.key === 'Escape' && onCancel) { e.preventDefault(); onCancel(); }
+};
 const fmtDate = (iso) => { try { return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch { return iso || ''; } };
 
 // ---------- controller ----------
@@ -163,6 +170,18 @@ export function createComments({ root, initial, config, onChange, onCountChange 
     (c.replies ||= []).push({ author: config.author, body: body.trim(), created: new Date().toISOString() });
     changed();
   }
+  // Edit a comment's text, or one of its replies (replyIndex). Returns false when the text is empty.
+  function editText(id, body, replyIndex) {
+    const c = comments.find((x) => x.id === id);
+    const target = c && (replyIndex == null ? c : c.replies?.[replyIndex]);
+    const text = (body || '').trim();
+    if (!target || !text) return false;
+    if (target.body === text) return true; // unchanged: not an edit
+    target.body = text;
+    target.edited = new Date().toISOString();
+    changed();
+    return true;
+  }
   function remove(id) {
     const card = sidebar.querySelector(`.gl-card[data-cid="${id}"]`);
     comments = comments.filter((c) => c.id !== id);
@@ -200,6 +219,32 @@ export function createComments({ root, initial, config, onChange, onCountChange 
     root.querySelectorAll(`mark[data-cid="${id}"]`).forEach((x) => { x.classList.add('flash'); setTimeout(() => x.classList.remove('flash'), 1200); });
   }
 
+  // Replace a text element with an inline editor. Enter saves, Shift+Enter adds a line, Esc cancels.
+  function startEdit(textEl, current, save, trigger) {
+    if (textEl.parentElement?.querySelector(':scope > .gl-edit-form')) return;
+    const form = el('div', 'gl-edit-form');
+    const ta = el('textarea');
+    ta.value = current;
+    ta.rows = Math.min(8, Math.max(2, current.split('\n').length));
+    ta.setAttribute('aria-label', 'Edit text');
+    const cancel = el('button', null, 'Cancel'); cancel.dataset.act = 'cancel-edit';
+    const ok = el('button', 'primary', 'Save'); ok.dataset.act = 'save-edit';
+    const done = () => { form.replaceWith(textEl); if (trigger) trigger.hidden = false; };
+    const confirm = () => {
+      if (!save(ta.value)) { ta.focus(); return; }   // empty text is refused: the editor stays open
+      if (form.isConnected) done();                  // unchanged text re-renders nothing, so close the editor ourselves
+    };
+    cancel.onclick = done;
+    ok.onclick = confirm;
+    ta.onkeydown = enterKeys(confirm, done);
+    const row = el('div', 'gl-row'); row.append(cancel, ok);
+    form.append(ta, row);
+    textEl.replaceWith(form);
+    if (trigger) trigger.hidden = true;
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+
   function renderSidebar() {
     const { open, done } = counts();
     sidebar.replaceChildren();
@@ -233,20 +278,28 @@ export function createComments({ root, initial, config, onChange, onCountChange 
         card.append(q);
       }
       if (orphans.has(c.id)) card.append(el('div', 'gl-orphan', 'Orphaned: the commented text no longer exists in the doc'));
-      card.append(el('div', 'gl-body', c.body));
-      card.append(el('div', 'gl-meta gl-muted', `${c.author || ''} · ${fmtDate(c.created)}`));
+      const bodyEl = el('div', 'gl-body', c.body);
+      card.append(bodyEl);
+      card.append(el('div', 'gl-meta gl-muted', `${c.author || ''} · ${fmtDate(c.created)}${c.edited ? ' · edited' : ''}`));
       if (c.status === 'done') {
         card.append(el('div', 'gl-resolution', `✓ Addressed by ${c.resolvedBy || 'someone'}${c.resolution ? ': ' + c.resolution : ''}`));
       }
-      for (const r of c.replies || []) {
+      (c.replies || []).forEach((r, ri) => {
         const rb = el('div', 'gl-reply');
-        rb.append(el('div', 'gl-body', r.body), el('div', 'gl-meta gl-muted', `${r.author || ''} · ${fmtDate(r.created)}`));
+        const rbody = el('div', 'gl-body', r.body);
+        const redit = el('button', 'gl-icon-btn'); redit.append(icon('edit', 13));
+        redit.dataset.act = 'edit-reply'; redit.title = 'Edit reply'; redit.setAttribute('aria-label', 'Edit reply');
+        redit.onclick = () => startEdit(rbody, r.body, (v) => editText(c.id, v, ri), redit);
+        rb.append(rbody, el('div', 'gl-meta gl-muted', `${r.author || ''} · ${fmtDate(r.created)}${r.edited ? ' · edited' : ''}`), redit);
         card.append(rb);
-      }
+      });
       const actions = el('div', 'gl-actions');
       const toggle = iconBtn(c.status === 'done' ? 'undo' : 'check', c.status === 'done' ? 'Reopen' : 'Resolve');
       toggle.dataset.act = c.status === 'done' ? 'reopen' : 'resolve';
       toggle.onclick = () => setStatus(c.id, c.status === 'done' ? 'open' : 'done', config.author);
+      const editBtn = iconBtn('edit', 'Edit');
+      editBtn.dataset.act = 'edit';
+      editBtn.onclick = () => startEdit(bodyEl, c.body, (v) => editText(c.id, v), editBtn);
       const rep = iconBtn('reply', 'Reply');
       rep.dataset.act = 'reply';
       rep.onclick = () => {
@@ -254,10 +307,10 @@ export function createComments({ root, initial, config, onChange, onCountChange 
         const f = el('div', 'gl-reply-form');
         const ta = el('textarea');
         ta.rows = 2;
-        ta.placeholder = 'Reply…';
+        ta.placeholder = 'Reply… (Enter to send, Shift+Enter for a new line)';
         const send = el('button', 'primary', 'Send');
         send.onclick = () => reply(c.id, ta.value);
-        ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send.click(); };
+        ta.onkeydown = enterKeys(() => send.click(), () => f.remove());
         f.append(ta, send);
         card.insertBefore(f, actions);
         ta.focus();
@@ -270,7 +323,7 @@ export function createComments({ root, initial, config, onChange, onCountChange 
         del.lastChild.textContent = 'Confirm delete?';
         setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.lastChild.textContent = 'Delete'; } }, 3000);
       };
-      actions.append(toggle, rep, del);
+      actions.append(toggle, editBtn, rep, del);
       card.append(actions);
       sidebar.append(card);
     }
@@ -308,7 +361,7 @@ export function createComments({ root, initial, config, onChange, onCountChange 
     pop.classList.add('composer');
     const ta = el('textarea');
     ta.rows = 3;
-    ta.placeholder = 'Add a comment… (⌘/Ctrl+Enter to submit)';
+    ta.placeholder = 'Add a comment… (Enter to submit, Shift+Enter for a new line)';
     const row = el('div', 'gl-row');
     const cancel = el('button', null, 'Cancel');
     const ok = el('button', 'primary', 'Comment');
@@ -317,7 +370,7 @@ export function createComments({ root, initial, config, onChange, onCountChange 
     const close = () => { pop.classList.remove('composer'); hidePop(); getSelection().removeAllRanges(); };
     ok.onclick = submit;
     cancel.onclick = close;
-    ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(); if (e.key === 'Escape') close(); };
+    ta.onkeydown = enterKeys(submit, close);
     row.append(cancel, ok);
     pop.append(ta, row);
     place(rect);
@@ -379,7 +432,7 @@ export function createComments({ root, initial, config, onChange, onCountChange 
     get: () => comments,
     // Replace the list after a save-time merge; not a user edit, so it does not mark the doc dirty.
     load(list) { comments = list; refresh(); },
-    add, setStatus, reply, remove,
+    add, setStatus, reply, remove, edit: editText,
     counts,
     isShowingDone: () => showDone,
     setShowDone,

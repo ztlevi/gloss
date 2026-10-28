@@ -84,7 +84,7 @@ gloss comments docs/design.html          # open comments, with the best-matching
 gloss comments docs/design.html --all    # include addressed ones
 gloss comments docs/design.html --json
 ```
-Each comment: `id`, `anchor.block` (block id), `anchor.quote` (the selected rendered text), `body`, `replies`.
+Each comment: `id`, `anchor.block` (block id), `anchor.quote` (the selected rendered text), `body`, `replies`. The human can edit a comment after posting it: `edited` (an ISO time) is then set and `body` holds the latest text, which is the one to address; `gloss comments` marks these `(edited by the author after posting)`.
 A comment with no quote targets a whole figure.
 
 For each open comment:

@@ -91,7 +91,12 @@ button.primary { background: var(--gl-accent) !important; color: var(--gl-bg) !i
 .gl-orphan { margin-bottom: 6px; color: var(--gl-hl-number); font-size: 12px; }
 .gl-reply { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--gl-border); }
 .gl-actions { display: flex; gap: 6px; margin-top: 8px; } .gl-actions button { padding: 3px 8px; font-size: 12px; }
-.gl-actions .danger { margin-left: auto; } .gl-reply-form { margin-top: 8px; display: grid; gap: 6px; justify-items: end; }
+.gl-actions .danger { margin-left: auto; }
+.gl-sidebar [hidden], .gl-toolbar [hidden] { display: none !important; } /* flex rules above must not defeat the hidden attribute */
+.gl-edit-form { display: grid; gap: 6px; margin: 2px 0 4px; }
+.gl-reply { position: relative; }
+.gl-icon-btn { position: absolute; top: 0; right: 0; padding: 3px 5px !important; opacity: 0; }
+.gl-reply:hover .gl-icon-btn, .gl-icon-btn:focus-visible { opacity: 1; } .gl-reply-form { margin-top: 8px; display: grid; gap: 6px; justify-items: end; }
 
 @media print { .gl-toolbar, .gl-sidebar, .gl-pop, .gl-toast, .gl-fig-btn, .gl-badge { display: none !important; }
   body { padding: 0 !important; } mark.gl-hl { background: none; border: 0; } }

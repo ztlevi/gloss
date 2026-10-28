@@ -227,6 +227,209 @@ test.describe('save', () => {
   });
 });
 
+test.describe('keyboard: Enter confirms, Shift+Enter inserts a newline', () => {
+  const composer = async (page) => {
+    await dragSelect(page, 'details', 'revision round');
+    await page.click('.gl-pop button[data-act=add-comment]');
+    return page.locator('.gl-pop textarea');
+  };
+  const last = (page) => page.evaluate(() => window.Gloss.comments.get().at(-1));
+  const count = (page) => page.evaluate(() => window.Gloss.comments.get().length);
+
+  test('Enter submits a new comment', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    const ta = await composer(page);
+    await ta.fill('Define it.');
+    await ta.press('Enter');
+    await expect(page.locator('.gl-pop')).toBeHidden();
+    expect(await count(page)).toBe(3);
+    expect((await last(page)).body).toBe('Define it.');
+  });
+
+  test('Shift+Enter adds a line and does not submit; Enter then submits both lines', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    const ta = await composer(page);
+    await ta.fill('line one');
+    await ta.press('Shift+Enter');
+    await page.keyboard.type('line two');
+    expect(await count(page)).toBe(2); // nothing submitted yet
+    await expect(ta).toHaveValue('line one\nline two');
+    await ta.press('Enter');
+    expect((await last(page)).body).toBe('line one\nline two');
+  });
+
+  test('Ctrl+Enter still submits; Escape cancels; Enter on an empty box does nothing', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    let ta = await composer(page);
+    await ta.press('Enter'); // empty
+    await expect(ta).toBeVisible();
+    expect(await count(page)).toBe(2);
+    await ta.fill('via ctrl');
+    await ta.press('Control+Enter');
+    expect((await last(page)).body).toBe('via ctrl');
+    ta = await composer(page);
+    await ta.fill('discard me');
+    await ta.press('Escape');
+    await expect(page.locator('.gl-pop')).toBeHidden();
+    expect(await count(page)).toBe(3);
+  });
+
+  test('the Enter that commits an IME composition does not submit', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    const ta = await composer(page);
+    await ta.fill('こんにちは');
+    const prevented = await ta.evaluate((el) => {
+      const ev = new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true });
+      el.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    });
+    expect(prevented).toBe(false);
+    await expect(ta).toBeVisible();
+    expect(await count(page)).toBe(2);
+  });
+
+  test('replies: Enter sends, Shift+Enter adds a line, Escape closes the box', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await page.click('button[data-act=comments]');
+    const card = page.locator('.gl-card').first();
+    await card.locator('button[data-act=reply]').click();
+    const ta = card.locator('.gl-reply-form textarea');
+    await ta.press('Escape');
+    await expect(ta).toHaveCount(0);
+    await card.locator('button[data-act=reply]').click();
+    await ta.fill('first');
+    await ta.press('Shift+Enter');
+    await page.keyboard.type('second');
+    await ta.press('Enter');
+    await expect(card.locator('.gl-reply .gl-body')).toHaveText('first\nsecond');
+  });
+});
+
+test.describe('editing comments', () => {
+  const first = (page) => page.evaluate(() => window.Gloss.comments.get()[0]);
+  const openSidebar = async (page) => { await page.click('button[data-act=comments]'); return page.locator('.gl-card').first(); };
+
+  test('Edit opens an inline editor with the current text; Enter saves and marks it edited', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    const card = await openSidebar(page);
+    await card.locator('button[data-act=edit]').click();
+    const ta = card.locator('.gl-edit-form textarea');
+    await expect(ta).toHaveValue('Say who the reviewers are.');
+    await expect(ta).toBeFocused();
+    await expect(card.locator('button[data-act=edit]')).toBeHidden(); // the trigger steps aside while editing
+    await ta.fill('Say who the reviewers are, and why.');
+    await ta.press('Enter');
+    await expect(card.locator('.gl-edit-form')).toHaveCount(0);
+    await expect(page.locator('.gl-card').first().locator('> .gl-body')).toHaveText('Say who the reviewers are, and why.');
+    await expect(page.locator('.gl-card').first().locator('.gl-meta').first()).toContainText('edited');
+    const c = await first(page);
+    expect(c).toMatchObject({ body: 'Say who the reviewers are, and why.', status: 'open' });
+    expect(Date.parse(c.edited)).toBeGreaterThan(Date.parse(c.created));
+    expect(await page.evaluate(() => window.Gloss.isDirty())).toBe(true);
+    await expect(page.locator('mark.gl-hl')).toHaveCount(1); // still anchored to the same text
+  });
+
+  test('Shift+Enter keeps a multi-line edit; Escape and Cancel leave the comment untouched', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    const card = await openSidebar(page);
+    await card.locator('button[data-act=edit]').click();
+    let ta = card.locator('.gl-edit-form textarea');
+    await ta.fill('changed');
+    await ta.press('Escape');
+    await expect(card.locator('.gl-edit-form')).toHaveCount(0);
+    expect((await first(page)).body).toBe('Say who the reviewers are.');
+    expect(await page.evaluate(() => window.Gloss.isDirty())).toBe(false);
+    await card.locator('button[data-act=edit]').click();
+    await card.locator('button[data-act=cancel-edit]').click();
+    expect((await first(page)).edited).toBeUndefined();
+    await card.locator('button[data-act=edit]').click();
+    ta = card.locator('.gl-edit-form textarea');
+    await ta.fill('line one');
+    await ta.press('Shift+Enter');
+    await page.keyboard.type('line two');
+    await ta.press('Enter');
+    expect((await first(page)).body).toBe('line one\nline two');
+  });
+
+  test('empty text is refused and the editor stays open; unchanged text just closes it', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    const card = await openSidebar(page);
+    await card.locator('button[data-act=edit]').click();
+    const ta = card.locator('.gl-edit-form textarea');
+    await ta.fill('   ');
+    await ta.press('Enter');
+    await expect(ta).toBeVisible();
+    expect((await first(page)).body).toBe('Say who the reviewers are.');
+    await ta.fill('Say who the reviewers are.');
+    await ta.press('Enter');
+    await expect(card.locator('.gl-edit-form')).toHaveCount(0);
+    expect((await first(page)).edited).toBeUndefined(); // same text is not an edit
+    expect(await page.evaluate(() => window.Gloss.isDirty())).toBe(false);
+  });
+
+  test('an addressed comment can be edited and keeps its resolution', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await page.click('button[data-act=toggle-addressed]');
+    const card = (await openSidebar(page)).locator('xpath=..').locator('.gl-card.done');
+    await card.locator('button[data-act=edit]').click();
+    await card.locator('.gl-edit-form textarea').fill('Mention that addressed comments can be hidden.');
+    await card.locator('.gl-edit-form textarea').press('Enter');
+    const c = await page.evaluate(() => window.Gloss.comments.get().find((x) => x.id === 'c_demo_done'));
+    expect(c).toMatchObject({ body: 'Mention that addressed comments can be hidden.', status: 'done', resolvedBy: 'claude', resolution: 'Added the Show addressed toggle to the toolbar.' });
+    await expect(page.locator('.gl-card.done .gl-resolution')).toContainText('Addressed by claude');
+  });
+
+  test('replies can be edited too', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    const card = await openSidebar(page);
+    await card.locator('button[data-act=reply]').click();
+    await card.locator('.gl-reply-form textarea').fill('Platform team.');
+    await card.locator('.gl-reply-form textarea').press('Enter');
+    await card.locator('.gl-reply').hover();
+    await card.locator('button[data-act=edit-reply]').click();
+    const ta = card.locator('.gl-reply .gl-edit-form textarea');
+    await expect(ta).toHaveValue('Platform team.');
+    await ta.fill('The platform team.');
+    await ta.press('Enter');
+    await expect(card.locator('.gl-reply .gl-body')).toHaveText('The platform team.');
+    await expect(card.locator('.gl-reply .gl-meta')).toContainText('edited');
+    const c = await first(page);
+    expect(c.replies[0]).toMatchObject({ body: 'The platform team.' });
+    expect(c.body).toBe('Say who the reviewers are.'); // the comment itself is untouched
+  });
+
+  test('an edit is saved to the file and shown to the AI by the CLI; an AI resolution made meanwhile is kept', async ({ page }) => {
+    const { file } = scratchDemo();
+    const orig = fs.readFileSync(file, 'utf8');
+    await installFakeHandle(page, orig);
+    await open(page, file);
+    const card = await openSidebar(page);
+    await card.locator('button[data-act=edit]').click();
+    await card.locator('.gl-edit-form textarea').fill('Name the reviewers and the sign-off owner.');
+    await card.locator('.gl-edit-form textarea').press('Enter');
+    cli('resolve', file, 'c_demo_open', '--note', 'Named them.'); // the AI answers the old text while the tab is open
+    await page.evaluate((d) => { window.__disk = d; }, fs.readFileSync(file, 'utf8'));
+    await page.click('button[data-act=save]');
+    await expect.poll(() => page.evaluate(() => window.__writes)).toBe(1);
+    const written = await page.evaluate(() => window.__disk);
+    const saved = JSON.parse(written.match(COMMENTS_BLOCK)[0].replace(/^<script[^>]*>|<\/script>$/g, ''));
+    expect(saved.find((x) => x.id === 'c_demo_open')).toMatchObject({ body: 'Name the reviewers and the sign-off owner.', status: 'done', resolution: 'Named them.' });
+    expect(saved.find((x) => x.id === 'c_demo_open').edited).toBeTruthy();
+    fs.writeFileSync(file, written);
+    expect(cli('comments', file, '--all')).toContain('(edited by the author after posting)');
+  });
+});
+
 test.describe('mergeComments', () => {
   const c = (id, extra = {}) => ({ id, body: id, status: 'open', ...extra });
 
@@ -242,6 +445,16 @@ test.describe('mergeComments', () => {
     expect(by.c).toBeUndefined();
     expect(by.n).toBeDefined();
     expect(by.x).toBeDefined();
+  });
+
+  test('a user edit survives the AI resolving the same comment, and the reverse', async () => {
+    const { mergeComments } = await import('../src/shared/doc.js');
+    const base = [c('a')];
+    const edited = [c('a', { body: 'new text', edited: '2026-01-01T00:00:00Z' })];
+    const resolved = [c('a', { status: 'done', resolvedBy: 'claude', resolution: 'fixed' })];
+    expect(mergeComments(base, edited, resolved)[0]).toMatchObject({ body: 'new text', status: 'done', resolution: 'fixed', edited: '2026-01-01T00:00:00Z' });
+    // untouched here, edited on disk (e.g. by hand): the disk version wins
+    expect(mergeComments(base, base, edited)[0].body).toBe('new text');
   });
 
   test('AI resolution is kept when the user replied to the same comment', async () => {

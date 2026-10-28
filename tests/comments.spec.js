@@ -59,6 +59,24 @@ test.describe('comments', () => {
     expect(c.anchor.prefix.endsWith('The next ')).toBe(true);
   });
 
+  for (const [block, text, where] of [['details', 'revision round', 'above'], ['intro', 'single HTML file', 'below']]) {
+    test(`the comment box never covers the selected text (${where} the selection)`, async ({ page }) => {
+      const { file } = scratchDemo();
+      await open(page, file);
+      await dragSelect(page, block, text);
+      const sel = await page.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; });
+      await page.click('.gl-pop button[data-act=add-comment]');
+      await expect(page.locator('.gl-pop textarea')).toBeVisible();
+      const pop = await page.locator('.gl-pop').boundingBox();
+      const overlaps = pop.x < sel.right && pop.x + pop.width > sel.left && pop.y < sel.bottom && pop.y + pop.height > sel.top;
+      expect(overlaps, `popover ${JSON.stringify(pop)} overlaps selection ${JSON.stringify(sel)}`).toBe(false);
+      expect(pop.y).toBeGreaterThanOrEqual(44); // and stays below the toolbar
+      expect(pop.y + pop.height).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
+      if (where === 'above') expect(pop.y + pop.height).toBeLessThanOrEqual(sel.top);
+      else expect(pop.y).toBeGreaterThanOrEqual(sel.bottom);
+    });
+  }
+
   test('selection that includes math anchors to visible text only', async ({ page }) => {
     const { file } = scratchDemo();
     await open(page, file);

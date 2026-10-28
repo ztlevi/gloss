@@ -4,6 +4,31 @@
 
 AI-authored documents as **one HTML file**: markdown + KaTeX math + diagram-design figures, themes, selection comments that live in the file, and export to plain markdown + images.
 
+<p align="center"><img src="docs/screenshots/comments.png" alt="Gloss: a document with its comment sidebar, in the Tokyo Night theme" width="900"></p>
+
+## Screenshots
+
+| Comment on any text | Export to markdown + images |
+|---|---|
+| ![Adding a comment to selected text](docs/screenshots/composer.png) | ![The export menu](docs/screenshots/export-menu.png) |
+
+| Contents rail, progress bar and scroll-spy |
+|---|
+| ![Contents rail and reading progress](docs/screenshots/contents.png) |
+
+### Themes
+
+14 themes, light and dark. [Details and larger previews](themes/README.md).
+
+<table>
+<tr><td align="center"><a href="themes/atom-one-light.jpg"><img src="themes/atom-one-light.jpg" alt="Atom One Light" width="260"></a><br><sub><b>Atom One Light</b></sub></td><td align="center"><a href="themes/tokyo-night-day.jpg"><img src="themes/tokyo-night-day.jpg" alt="Tokyo Night Day" width="260"></a><br><sub><b>Tokyo Night Day</b></sub></td><td align="center"><a href="themes/ayu-light.jpg"><img src="themes/ayu-light.jpg" alt="Ayu Light" width="260"></a><br><sub><b>Ayu Light</b></sub></td></tr>
+<tr><td align="center"><a href="themes/paper-and-ink.jpg"><img src="themes/paper-and-ink.jpg" alt="Paper & Ink" width="260"></a><br><sub><b>Paper & Ink</b></sub></td><td align="center"><a href="themes/emerald-editorial.jpg"><img src="themes/emerald-editorial.jpg" alt="Emerald Editorial" width="260"></a><br><sub><b>Emerald Editorial</b></sub></td><td align="center"><a href="themes/editorial-tri-tone.jpg"><img src="themes/editorial-tri-tone.jpg" alt="Editorial Tri-Tone" width="260"></a><br><sub><b>Editorial Tri-Tone</b></sub></td></tr>
+<tr><td align="center"><a href="themes/block-frame.jpg"><img src="themes/block-frame.jpg" alt="BlockFrame" width="260"></a><br><sub><b>BlockFrame</b></sub></td><td align="center"><a href="themes/atom-one-dark.jpg"><img src="themes/atom-one-dark.jpg" alt="Atom One Dark" width="260"></a><br><sub><b>Atom One Dark</b></sub></td><td align="center"><a href="themes/tokyo-night.jpg"><img src="themes/tokyo-night.jpg" alt="Tokyo Night" width="260"></a><br><sub><b>Tokyo Night</b></sub></td></tr>
+<tr><td align="center"><a href="themes/terminal-green.jpg"><img src="themes/terminal-green.jpg" alt="Terminal Green" width="260"></a><br><sub><b>Terminal Green</b></sub></td><td align="center"><a href="themes/dark-botanical.jpg"><img src="themes/dark-botanical.jpg" alt="Dark Botanical" width="260"></a><br><sub><b>Dark Botanical</b></sub></td><td align="center"><a href="themes/pink-script.jpg"><img src="themes/pink-script.jpg" alt="Pink Script, After Hours" width="260"></a><br><sub><b>Pink Script, After Hours</b></sub></td></tr>
+<tr><td align="center"><a href="themes/8-bit-orbit.jpg"><img src="themes/8-bit-orbit.jpg" alt="8-Bit Orbit" width="260"></a><br><sub><b>8-Bit Orbit</b></sub></td><td align="center"><a href="themes/cosmic-violet.jpg"><img src="themes/cosmic-violet.jpg" alt="Cosmic Violet" width="260"></a><br><sub><b>Cosmic Violet</b></sub></td><td></td></tr>
+</table>
+
+
 ```
 npm install && npm run build && npm link   # dist/gloss.js (+ dist/katex/); puts `gloss` on your PATH
 gloss new docs/a.html --title "My doc"

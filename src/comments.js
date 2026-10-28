@@ -281,20 +281,25 @@ export function createComments({ root, initial, config, onChange, onCountChange 
 
   function hidePop() { pop.hidden = true; pop.replaceChildren(); pending = null; }
 
+  let anchorRect = null;
   function showPop(anchor, rect) {
+    anchorRect = rect;
     pending = anchor;
     pop.replaceChildren();
     const btn = iconBtn('message', 'Comment', 'gl-pop-btn');
     btn.dataset.act = 'add-comment';
-    btn.onclick = () => openComposer(pending, pop.getBoundingClientRect());
+    btn.onclick = () => openComposer(pending, anchorRect); // anchor to the selection, not to the small button
     pop.append(btn);
     place(rect);
     pop.hidden = false;
   }
   function place(rect) {
     const w = pop.offsetWidth || 110;
-    const top = rect.top > 60 ? rect.top - 44 : rect.bottom + 8;
-    pop.style.top = `${Math.max(48, top)}px`;
+    const h = pop.offsetHeight || 36;
+    // above the selection when it fits under the toolbar, otherwise below it; either way never on top of the text
+    const above = rect.top - h - 8;
+    const top = above >= 52 ? above : rect.bottom + 8;
+    pop.style.top = `${top}px`;
     pop.style.left = `${Math.min(Math.max(8, rect.left + rect.width / 2 - w / 2), window.innerWidth - w - 8)}px`;
   }
   function openComposer(anchor, rect) {

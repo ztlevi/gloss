@@ -9,7 +9,8 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "npm run build && playwright test",
-    "check:dist": "node build.mjs && git diff --exit-code --stat -- dist"
+    "check:dist": "node build.mjs && git diff --exit-code --stat -- dist",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "license": "MIT",
   "dependencies": {

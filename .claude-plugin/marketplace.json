@@ -1,0 +1,15 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "gloss",
+  "description": "AI-authored single-file HTML docs with selection comments, themes, math and markdown export.",
+  "owner": { "name": "ztlevi", "url": "https://github.com/ztlevi" },
+  "plugins": [
+    {
+      "name": "gloss",
+      "description": "Write, revise and export documents as a single HTML file: markdown + KaTeX math + diagram-design figures, comments that live in the file, 14 themes, export to markdown + images.",
+      "source": "./",
+      "category": "productivity",
+      "tags": ["documents", "html", "markdown", "review", "comments", "themes"]
+    }
+  ]
+}

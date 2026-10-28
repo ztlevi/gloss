@@ -194,7 +194,10 @@ ${svg}
     const [doc] = pos; if (!doc) die('usage: gloss export <doc.html> [--out DIR] [--format svg|png]');
     const file = path.resolve(doc);
     if (!fs.existsSync(file)) die(`cannot read ${doc}`);
-    const { chromium } = await import('playwright-core');
+    let chromium;
+    try { ({ chromium } = await import('playwright-core')); } catch {
+      die(`export needs playwright-core, which is not installed. Run: npm install --omit=dev   (in ${ROOT})`);
+    }
     let browser;
     try { browser = await chromium.launch({ channel: 'chrome' }); } catch { browser = await chromium.launch(); }
     try {

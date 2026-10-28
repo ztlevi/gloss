@@ -1,0 +1,9 @@
+{
+  "name": "gloss",
+  "version": "0.1.0",
+  "description": "Write, revise and export documents as a single HTML file: markdown + KaTeX math + diagram-design figures, comments that live in the file, 14 themes, export to markdown + images.",
+  "author": { "name": "ztlevi", "url": "https://github.com/ztlevi" },
+  "homepage": "https://github.com/ztlevi/gloss",
+  "repository": "https://github.com/ztlevi/gloss",
+  "keywords": ["documents", "html", "markdown", "review", "comments", "themes", "math"]
+}

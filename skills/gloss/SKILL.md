@@ -9,9 +9,9 @@ A Gloss doc is one `.html` file: markdown blocks + figures + a JSON comment stor
 Humans read it in a browser, select text to comment, and click Save. You read those comments, revise, and mark them done.
 
 The skill and the tool share one name: **`gloss`** (skill `gloss`, command `gloss`, runtime `gloss.js`, package `gloss`).
-Run `command -v gloss` first. If it is missing, run `npm install && npm run build && npm link` once in `<repo>`, or substitute `node <repo>/bin/gloss.mjs` for `gloss` in every command below.
-The runtime must be built (`npm run build` in `<repo>` creates `dist/gloss.js`).
-`<repo>` is the Gloss checkout: two directories above this skill's **real** path. The skill is usually installed as a symlink, so resolve it first (`readlink -f ~/.claude/skills/gloss` gives `<repo>/skills/gloss`).
+Run the CLI as `gloss` when `command -v gloss` succeeds. Otherwise write `node <root>/bin/gloss.mjs` wherever this guide says `gloss`. `<root>` is the Gloss checkout or the installed plugin: two directories above this skill's **real** path. The skill is often a symlink or lives in the plugin cache, so resolve it first (`readlink -f` the skill directory; a plugin install is under `~/.claude/plugins/cache/gloss/gloss/<version>`).
+
+No setup is needed for `new`, `figure`, `comments`, `resolve` and `inline`, and the runtime `<root>/dist/gloss.js` is committed. Only `gloss export` needs `playwright-core`: if it says that is missing, run `npm install --omit=dev` once in `<root>`. When developing from a checkout, `npm run build` rebuilds the runtime.
 
 ## 1. Create
 

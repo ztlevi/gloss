@@ -51,11 +51,22 @@ gloss inline <doc.html> [-o out.html]
 ```
 `export` drives headless Chrome through Playwright (system Chrome is used; falls back to Playwright's Chromium).
 ### Install the skill (Claude Code)
+
+**From GitHub (recommended):** the repo is a Claude Code plugin marketplace.
 ```
-cd path/to/gloss && npm install && npm run build && npm link     # builds dist/gloss.js and puts `gloss` on PATH
+/plugin marketplace add ztlevi/gloss
+/plugin install gloss@gloss
+```
+Restart Claude Code; the `gloss` skill then triggers when you ask for an HTML doc or to address its comments. Everything works out of the box except `gloss export`, which needs `playwright-core`: if it asks, run `npm install --omit=dev` in the installed plugin folder (`~/.claude/plugins/cache/gloss/gloss/<version>`). For a private repo, Claude Code uses your normal git credentials (set `GITHUB_TOKEN` for background updates). Update later with `/plugin marketplace update gloss`.
+
+**From a local checkout (for development):**
+```
+cd path/to/gloss && npm install && npm run build && npm link     # builds dist/gloss.js, puts `gloss` on PATH
 mkdir -p ~/.claude/skills && ln -s "$PWD/skills/gloss" ~/.claude/skills/gloss
 ```
-Restart Claude Code (or start a new session); `gloss` then appears in the skill list and triggers when you ask for an HTML doc. For a single project instead of every project, link it into that project's `.claude/skills/gloss`.
+For one project only, link into that project's `.claude/skills/gloss` instead.
+
+`dist/` is committed so installs work without a build; run `npm run build` and commit `dist/` after changing `src/` (`npm run check:dist` fails if the committed build is stale).
 
 ## Config (`<script type="application/json" id="gloss-config">`)
 `theme`, `lightTheme`, `darkTheme`, `fonts` (default `true`; `false` never loads web fonts), `animations`, `progress`, `toc`, `scrollReveal` (all default `true`), `imageFormat` (`svg`|`png`), `imageDir` (`images`), `exportDir` (`.`), `mdName`, `author`, `katexCss`, `reveal`.

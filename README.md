@@ -93,16 +93,17 @@ gloss new <doc.html> [--title T] [--copy-runtime]
 gloss figure <doc.html> --from <diagram.html> --id ID [--alt A] [--caption C] [--after BLOCK] [--scroll]
 gloss comments <doc.html> [--all] [--json]
 gloss resolve <doc.html> <id...> --note "..." [--by claude] [--reopen]
-gloss export <doc.html> [--out DIR] [--format svg|png] [--name FILE.md] [--reveal]
+gloss export <doc.html> [--out DIR] [--format png|svg] [--name FILE.md] [--reveal]
 gloss inline <doc.html> [-o out.html]
 ```
 `export` drives headless Chrome through Playwright (system Chrome is used; falls back to Playwright's Chromium).
 ## Config (`<script type="application/json" id="gloss-config">`)
-`theme`, `lightTheme`, `darkTheme`, `fonts` (default `true`; `false` never loads web fonts), `animations`, `progress`, `toc`, `scrollReveal`, `autosave` (all default `true`), `imageFormat` (`svg`|`png`), `imageDir` (`images`), `exportDir` (`.`), `mdName`, `author`, `katexCss`, `reveal`.
+`theme`, `lightTheme`, `darkTheme`, `fonts` (default `true`; `false` never loads web fonts), `animations`, `progress`, `toc`, `scrollReveal`, `autosave` (all default `true`), `imageFormat` (`png` default, or `svg`), `imageDir` (`images`), `exportDir` (`.`), `mdName`, `author`, `katexCss`, `reveal`.
 
 ## Notes and limits
 - **Autosave and Save need the File System Access API** (Chrome/Edge). The first write asks you to pick the file, and the browser may ask again for permission in a later session; that prompt needs a click or keypress, so autosave waits for your next edit (or a click on Save) rather than interrupting you. Safari/Firefox cannot write files: nothing is saved automatically there and **Save** downloads the file for you to replace the original. If you cancel the picker, autosave stays off until you click Save.
 - **The remembered save file.** The browser remembers the file you picked, so later saves and autosaves go there silently, and the Save button's tooltip names it. If you picked a different file by mistake (for example a copy in Downloads), use **Save ▾ → Save to a different file…** and choose the original. A remembered file that can no longer be used makes Save ask again instead of downloading.
+- **Exported figures** are PNG by default (2x, so they stay sharp), named `fig<N>-<id>` in document order: `images/fig1-architecture.png`, `images/fig2-flow.png`. Set `"imageFormat": "svg"` (or `gloss export --format svg`) for vector files whose text stays selectable and readable by tools. Copy markdown uses the same names.
 - **Links** that leave the page (web, mail, other files, links inside diagrams) open in a new tab with `rel="noopener noreferrer"`; `#section` links scroll in place. This is applied when the page is shown and never written to the file or the markdown export.
 - **Moving or copying a document.** A document loads its runtime from the `<script src>` path in the file. Saving or downloading a copy rewrites that path to a full one so the copy still opens; if you move files by hand, fix the path or run `gloss inline doc.html` for a self-contained file. A document whose runtime cannot be found shows a message saying so instead of a blank page.
 - Each write reads the file first, merges comments by id, and replaces only the comments block, so changes the AI made to the document meanwhile are kept. If the file changes between that read and the write (the AI saved at the same moment), it reads again before writing.
@@ -110,7 +111,7 @@ gloss inline <doc.html> [-o out.html]
 - **Opening Finder:** `gloss export --reveal` (or `"reveal": true` in config) selects the exported `.md` in Finder (`open -R`; Explorer/`xdg-open` elsewhere).
 - **Export ▸ Download as .zip** gives `doc.zip` containing `doc.md` and an `images/` folder; it works in every browser and lands in your Downloads folder. **Copy markdown** puts the markdown on the clipboard.
 - The four ported themes load their fonts from Google Fonts only while that theme is selected; offline (or with `"fonts": false`) they fall back to system serif/sans/mono stacks.
-- Diagram fonts (Google Fonts in diagram-design output) need network; offline they fall back to system fonts. PNG export rasterises the SVG without web fonts.
+- Diagram fonts (Google Fonts in diagram-design output) need network; offline they fall back to system fonts. Exported images (PNG or SVG) cannot load web fonts, so diagram text in them uses system fonts.
 - Comments anchor by quoted text within a block. If a revision removes the text, the comment shows as *orphaned* rather than being lost.
 - Theme and sidebar preferences are stored in `localStorage` (shared across `file://` docs).
 

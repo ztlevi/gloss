@@ -72,8 +72,9 @@ const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s 
 
 // Walks the doc in order and returns markdown plus the image files it references.
 // Markdown blocks pass through verbatim (so math stays $..$); figures become image links.
-export async function buildExport(root, config, { format } = {}) {
-  const fmt = format || config.imageFormat || 'svg';
+// withImages:false returns the markdown only (same links, no image data), e.g. for Copy markdown
+export async function buildExport(root, config, { format, withImages = true } = {}) {
+  const fmt = format || config.imageFormat || 'png';
   const dir = (config.imageDir || 'images').replace(/\/+$/, '');
   const parts = [];
   const images = [];
@@ -85,11 +86,14 @@ export async function buildExport(root, config, { format } = {}) {
     } else if (isFigure(el)) {
       const svg = figureSvg(el);
       if (!svg) continue;
-      const name = (el.id || `figure-${++n}`).replace(/[^\w.-]+/g, '-');
-      const { text, w, h } = svgToStandalone(svg);
+      // fig<N>[-<id>]: N is the figure's position in the document, so files sort in reading order
+      const name = `fig${++n}` + (el.id ? '-' + el.id.replace(/[^\w.-]+/g, '-') : '');
       const path = `${dir}/${name}.${fmt}`;
-      if (fmt === 'png') images.push({ path, mime: 'image/png', encoding: 'base64', data: b64(await svgToPng(text, w, h)) });
-      else images.push({ path, mime: 'image/svg+xml', encoding: 'utf8', data: text });
+      if (withImages) {
+        const { text, w, h } = svgToStandalone(svg);
+        if (fmt === 'png') images.push({ path, mime: 'image/png', encoding: 'base64', data: b64(await svgToPng(text, w, h)) });
+        else images.push({ path, mime: 'image/svg+xml', encoding: 'utf8', data: text });
+      }
       const alt = el.dataset.alt || svg.querySelector('title')?.textContent || name;
       const cap = el.querySelector(':scope > figcaption')?.textContent.trim();
       parts.push(`![${alt}](${path})` + (cap ? `\n\n*${cap}*` : ''));

@@ -16,7 +16,7 @@ const SCRIPT_SRC = document.currentScript?.src || '';
 
 const DEFAULTS = {
   theme: 'auto', lightTheme: 'atom-one-light', darkTheme: 'tokyo-night',
-  imageFormat: 'svg', imageDir: 'images', exportDir: '.', mdName: null,
+  imageFormat: 'png', imageDir: 'images', exportDir: '.', mdName: null,
   author: 'You', katexCss: null, fonts: true,
   animations: true, progress: true, toc: true, scrollReveal: true, autosave: true,
 };
@@ -275,7 +275,7 @@ function boot() {
     say(`Downloaded ${name}: ${mdName()} + ${config.imageDir}/ (${out.images.length} image(s)). Unzip it where you want it.`);
   });
   item('Copy markdown', 'export-copy', 'copy', async () => {
-    await navigator.clipboard.writeText((await buildExport(root, config)).md);
+    await navigator.clipboard.writeText((await buildExport(root, config, { withImages: false })).md);
     say('Markdown copied (image links point to ' + config.imageDir + '/)');
   });
   menuBtn.onclick = (e) => { e.stopPropagation(); closeSaveMenu(); const open = menu.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', String(open)); };

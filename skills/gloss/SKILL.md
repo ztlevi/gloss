@@ -52,7 +52,7 @@ Config (optional) lives in `<script type="application/json" id="gloss-config">`:
 |---|---|---|
 | `theme` | `auto` | `auto` or a theme id |
 | `lightTheme` / `darkTheme` | `atom-one-light` / `tokyo-night` | used by `auto` (follows OS setting) |
-| `imageFormat` | `svg` | `svg` or `png` for exported figures |
+| `imageFormat` | `png` | `png` (default, 2x) or `svg` for exported figures; `gloss export --format` overrides it |
 | `imageDir` | `images` | image folder, relative to the markdown file |
 | `exportDir` | `.` | where `.md` goes, relative to the html (default: same folder) |
 | `mdName` | `<html name>.md` | markdown file name |
@@ -75,7 +75,7 @@ Themes (14): light `atom-one-light`, `tokyo-night-day`, `ayu-light`, `paper-and-
      --alt "Request flow" --caption "Figure 1. Request flow" [--after background]
    ```
    Without `--after` the figure is appended at the end of `<main>`; move the `<figure>` block if you need another position.
-3. Ids are unique across blocks and figures; the id becomes the image filename (`images/arch.svg`).
+3. Ids are unique across blocks and figures; the exported image is named `fig<N>-<id>`: N is the figure's position in the document, then the id (`images/fig1-arch.png`). A figure without an id is just `fig<N>`.
 
 The importer copies the diagram's `<style>`/`<link>` and `<svg>` into a `<figure data-gloss-figure>` with a `<template>`; the runtime renders it isolated in a shadow root, and the export bakes the CSS into a standalone SVG (with its background). To revise a diagram: regenerate the file and delete the old `<figure>` before re-importing with the same id. Add `--scroll` to keep the diagram at its native width with horizontal scrolling instead of shrinking to the page.
 
@@ -106,10 +106,10 @@ Rules:
 ## 5. Export to markdown
 
 ```
-gloss export docs/design.html                    # docs/design.md + docs/images/*.svg
+gloss export docs/design.html                    # docs/design.md + docs/images/fig1-*.png
 gloss export docs/design.html --out build --format png --name README.md
 ```
-Markdown blocks are copied verbatim (math stays `$...$`), figures become `![alt](images/id.svg)` + italic caption, comments are never exported. Default output folder is the html's own folder.
+Markdown blocks are copied verbatim (math stays `$...$`), figures become `![alt](images/fig1-id.png)` + italic caption, comments are never exported. Default output folder is the html's own folder.
 Humans use **Export ▸ Download as .zip** in the toolbar (same layout: `doc.md` + `images/`, delivered to their Downloads folder). Folder output is the CLI's job.
 
 ## 6. Offline single file

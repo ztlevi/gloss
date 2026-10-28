@@ -95,7 +95,7 @@ const cmds = {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <script type="application/json" id="gloss-config">
-{ "theme": "auto", "lightTheme": "atom-one-light", "darkTheme": "tokyo-night", "imageFormat": "svg", "imageDir": "images", "exportDir": "." }
+{ "theme": "auto", "lightTheme": "atom-one-light", "darkTheme": "tokyo-night", "imageFormat": "png", "imageDir": "images", "exportDir": "." }
 </script>
 <script src="${runtime}" defer></script>
 <script>

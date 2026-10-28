@@ -12,7 +12,7 @@ test.describe('markdown export (CLI)', () => {
     expect(md).toContain('# Gloss demo');
     expect(md).toContain('$E = mc^2$');
     expect(md).toContain('$$\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}$$');
-    expect(md).toContain('![Gloss authoring loop](images/flow.svg)');
+    expect(md).toContain('![Gloss authoring loop](images/fig1-flow.png)');   // PNG is the default image format
     expect(md).toContain('*Figure 1. The authoring loop*');
     expect(md).toContain('```python');
     expect(md).toContain('| Theme | Kind |');
@@ -21,13 +21,14 @@ test.describe('markdown export (CLI)', () => {
     // order: intro text, then figure, then details
     expect(md.indexOf('# Gloss demo')).toBeLessThan(md.indexOf('![Gloss'));
     expect(md.indexOf('![Gloss')).toBeLessThan(md.indexOf('## Code and tables'));
-    expect(fs.existsSync(path.join(dir, 'images', 'flow.svg'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, 'images', 'fig1-flow.png'))).toBe(true);
+    expect(fs.readdirSync(path.join(dir, 'images'))).toEqual(['fig1-flow.png']);
   });
 
   test('exported SVG is standalone: xmlns, size, resolved paint, background, no page CSS needed', async ({ page }) => {
     const { dir, file } = scratchDemo();
-    cli('export', file);
-    const svg = fs.readFileSync(path.join(dir, 'images', 'flow.svg'), 'utf8');
+    cli('export', file, '--format', 'svg');
+    const svg = fs.readFileSync(path.join(dir, 'images', 'fig1-flow.svg'), 'utf8');
     expect(svg).toMatch(/^<svg[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
     expect(svg).toMatch(/width="960"/);
     expect(svg).toMatch(/height="120"/);
@@ -35,7 +36,7 @@ test.describe('markdown export (CLI)', () => {
     expect(svg).not.toContain('var(--');
     expect(svg).toContain('WRITES');
     // renders on its own, outside the doc, with the same size and a painted background
-    await page.goto('file://' + path.join(dir, 'images', 'flow.svg'));
+    await page.goto('file://' + path.join(dir, 'images', 'fig1-flow.svg'));
     const { w, h, texts } = await page.evaluate(() => {
       const s = document.documentElement.getBoundingClientRect();
       return { w: s.width, h: s.height, texts: document.querySelectorAll('text').length };
@@ -45,15 +46,32 @@ test.describe('markdown export (CLI)', () => {
     expect(shot.length).toBeGreaterThan(2000);
   });
 
-  test('--out and --format png', async () => {
+  test('PNG is the default image format; --format svg overrides it; --out redirects', async () => {
     const { dir, file } = scratchDemo();
     const out = path.join(dir, 'build');
-    cli('export', file, '--out', out, '--format', 'png');
+    cli('export', file, '--out', out);
     const md = fs.readFileSync(path.join(out, 'demo.md'), 'utf8');
-    expect(md).toContain('![Gloss authoring loop](images/flow.png)');
-    const png = fs.readFileSync(path.join(out, 'images', 'flow.png'));
+    expect(md).toContain('![Gloss authoring loop](images/fig1-flow.png)');
+    const png = fs.readFileSync(path.join(out, 'images', 'fig1-flow.png'));
     expect([...png.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
     expect(png.length).toBeGreaterThan(3000);
+    const out2 = path.join(dir, 'build-svg');
+    cli('export', file, '--out', out2, '--format', 'svg');
+    expect(fs.readFileSync(path.join(out2, 'demo.md'), 'utf8')).toContain('](images/fig1-flow.svg)');
+    expect(fs.readFileSync(path.join(out2, 'images', 'fig1-flow.svg'), 'utf8')).toContain('<svg');
+  });
+
+  test('images are named fig<N>-<id> in document order; a figure without an id is just fig<N>', async () => {
+    const dir = fs.mkdtempSync(path.join((await import('node:os')).tmpdir(), 'gloss-names-'));
+    const doc = path.join(dir, 'names.html');
+    cli('new', doc, '--title', 'Names');
+    const fig = (id, label) => `<figure data-gloss-figure ${id ? `id="${id}"` : ''} data-alt="${label}"><template><svg viewBox="0 0 40 20" xmlns="http://www.w3.org/2000/svg"><title>${label}</title><rect width="40" height="20" fill="#336699"/></svg></template></figure>`;
+    fs.writeFileSync(doc, fs.readFileSync(doc, 'utf8').replace('</main>', `${fig('alpha', 'First')}\n${fig('', 'Second')}\n${fig('gamma ray!', 'Third')}\n</main>`));
+    cli('export', doc, '--format', 'svg');
+    expect(fs.readdirSync(path.join(dir, 'images')).sort()).toEqual(['fig1-alpha.svg', 'fig2.svg', 'fig3-gamma-ray-.svg']);
+    const md = fs.readFileSync(path.join(dir, 'names.md'), 'utf8');
+    const links = [...md.matchAll(/!\[(\w+)\]\(([^)]+)\)/g)].map((m) => [m[1], m[2]]);
+    expect(links).toEqual([['First', 'images/fig1-alpha.svg'], ['Second', 'images/fig2.svg'], ['Third', 'images/fig3-gamma-ray-.svg']]);
   });
 
   test('exportDir / imageDir config are honoured', async () => {
@@ -62,8 +80,8 @@ test.describe('markdown export (CLI)', () => {
       .replace('"imageDir": "images", "exportDir": "."', '"imageDir": "assets/img", "exportDir": "out"'));
     cli('export', file);
     expect(fs.existsSync(path.join(dir, 'out', 'demo.md'))).toBe(true);
-    expect(fs.existsSync(path.join(dir, 'out', 'assets', 'img', 'flow.svg'))).toBe(true);
-    expect(fs.readFileSync(path.join(dir, 'out', 'demo.md'), 'utf8')).toContain('](assets/img/flow.svg)');
+    expect(fs.existsSync(path.join(dir, 'out', 'assets', 'img', 'fig1-flow.png'))).toBe(true);
+    expect(fs.readFileSync(path.join(dir, 'out', 'demo.md'), 'utf8')).toContain('](assets/img/fig1-flow.png)');
   });
 });
 
@@ -86,8 +104,8 @@ test.describe('markdown export (browser)', () => {
     await open(page, file);
     await page.click('button[data-act=export]');
     await page.click('button[data-act=export-copy]');
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('![Gloss authoring loop](images/fig1-flow.png)');
     const clip = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clip).toContain('![Gloss authoring loop](images/flow.svg)');
     expect(clip).toContain('$E = mc^2$');
   });
 
@@ -101,10 +119,10 @@ test.describe('markdown export (browser)', () => {
 });
 
 test.describe('zip export', () => {
-  for (const format of ['svg', 'png']) {
-    test(`Download as .zip contains md at root and images/ subfolder (${format})`, async ({ page }) => {
+  for (const format of ['png', 'svg']) {
+    test(`Download as .zip contains md at root and images/ subfolder (${format}${format === 'png' ? ', the default' : ''})`, async ({ page }) => {
       const { dir, file } = scratchDemo();
-      if (format === 'png') fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('"imageFormat": "svg"', '"imageFormat": "png"'));
+      if (format === 'svg') fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('"imageFormat": "png"', '"imageFormat": "svg"')); // png is the default
       await open(page, file);
       await page.click('button[data-act=export]');
       const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button[data-act=export-zip]')]);
@@ -114,9 +132,9 @@ test.describe('zip export', () => {
       const out = path.join(dir, 'unzipped');
       execFileSync('unzip', ['-q', zipPath, '-d', out]); // also validates CRCs and the directory structure
       expect(fs.readdirSync(out).sort()).toEqual(['demo.md', 'images']);
-      expect(fs.readdirSync(path.join(out, 'images'))).toEqual([`flow.${format}`]);
-      expect(fs.readFileSync(path.join(out, 'demo.md'), 'utf8')).toContain(`![Gloss authoring loop](images/flow.${format})`);
-      const img = fs.readFileSync(path.join(out, 'images', `flow.${format}`));
+      expect(fs.readdirSync(path.join(out, 'images'))).toEqual([`fig1-flow.${format}`]);
+      expect(fs.readFileSync(path.join(out, 'demo.md'), 'utf8')).toContain(`![Gloss authoring loop](images/fig1-flow.${format})`);
+      const img = fs.readFileSync(path.join(out, 'images', `fig1-flow.${format}`));
       if (format === 'png') expect([...img.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
       else expect(img.toString()).toContain('<svg');
       // identical to what the CLI exports
@@ -161,11 +179,11 @@ test.describe('scaffold + figure import', () => {
     const fig = path.join(dir, 'd.html');
     fs.writeFileSync(fig, '<html><head><style>:root{--c:#123456}body{background:#f5f5f5}</style></head><body><svg viewBox="10 20 100 50"><title>Tiny</title><rect width="50" height="25" fill="var(--c)"/></svg></body></html>');
     cli('figure', doc, '--from', fig, '--id', 'tiny', '--caption', 'A tiny one');
-    cli('export', doc);
+    cli('export', doc, '--format', 'svg');
     const md = fs.readFileSync(path.join(dir, 'fresh.md'), 'utf8');
     expect(md).toContain('# Fresh');
-    expect(md).toContain('![Tiny](images/tiny.svg)');
-    const svg = fs.readFileSync(path.join(dir, 'images', 'tiny.svg'), 'utf8');
+    expect(md).toContain('![Tiny](images/fig1-tiny.svg)');
+    const svg = fs.readFileSync(path.join(dir, 'images', 'fig1-tiny.svg'), 'utf8');
     expect(svg).toContain('rgb(18, 52, 86)'); // CSS variable resolved into the file
     expect(svg).toMatch(/<rect x="10" y="20" width="100" height="50" fill="rgb\(245, 245, 245\)"/); // background follows the viewBox origin
   });

@@ -203,7 +203,9 @@ export const THEMES = {
 & .gl-md h3 { font-weight: 800; }
 & .gl-md h4 { font-family: "Space Grotesk", Inter, sans-serif; text-transform: uppercase; letter-spacing: .08em; display: inline-block; border: 3px solid #000; padding: .1em .6em; box-shadow: 4px 4px 0 #000; background: #FE90E8; font-size: .8em; }
 & .gl-md pre, & .gl-md blockquote, & .gl-md table { border: 4px solid #000; border-radius: 0; box-shadow: 8px 8px 0 #000; background: #fff; margin-right: 10px; margin-bottom: 1.6em; }
-& .gl-md table { width: fit-content; max-width: calc(100% - 10px); }
+& .gl-md table { width: fit-content; margin: 0; }
+& .gl-table-scroll { padding: 0 12px 12px 0; } /* room for the hard shadow inside the scroll box */
+& .gl-table-wrap { margin-bottom: 1em; }
 & .gl-md pre { transition: transform .15s, box-shadow .15s; }
 & .gl-md pre:hover { transform: translate(-2px, -2px); box-shadow: 10px 10px 0 #000; }
 & .gl-md blockquote { background: #C0F7FE; color: #000; transform: rotate(-.5deg); padding: .6em 1.2em; }

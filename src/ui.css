@@ -16,7 +16,29 @@ body { margin: 0; background: var(--gl-bg); color: var(--gl-fg); padding-top: 44
 .gl-md code { font: .88em var(--gl-font-mono); background: var(--gl-codebg); padding: .15em .35em; border-radius: 4px; }
 .gl-md pre { background: var(--gl-codebg); border: 1px solid var(--gl-border); border-radius: var(--gl-radius); padding: 14px 16px; overflow-x: auto; line-height: 1.5; }
 .gl-md pre code { background: none; padding: 0; font-size: .86em; }
-.gl-md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.gl-md table { border-collapse: collapse; }
+.gl-md th, .gl-md td { min-width: 5.5em; }
+/* wide tables: grow past the reading column, centred on it, up to the free page width (minus the sidebar and the
+   contents rail when they are showing); beyond that the table scrolls sideways inside .gl-table-scroll */
+body { --gl-avail: calc(100vw - 48px); --gl-reserve: 0px; }
+@media (min-width: 1100px) { body.gl-sidebar-open { --gl-avail: calc(100vw - 408px); } }
+@media (min-width: 1280px) { body.gl-toc-on:not(.gl-sidebar-open) { --gl-reserve: 472px; } }
+@media (min-width: 1720px) { body.gl-toc-on.gl-sidebar-open { --gl-reserve: 472px; } }
+.gl-table-wrap { display: flex; justify-content: center; margin: 0 0 1em; }
+.gl-table-scroll { flex: 0 0 auto; width: max-content; min-width: 100%; max-width: max(100%, calc(var(--gl-avail) - var(--gl-reserve))); overflow-x: auto; }
+.gl-table-scroll > table { margin: 0; }
+/* column resize handles (header row) */
+.gl-md th { position: relative; }
+.gl-col-resize { position: absolute; top: 0; right: -4px; width: 9px; height: 100%; cursor: col-resize; z-index: 2; touch-action: none; }
+.gl-col-resize::after { content: ""; position: absolute; top: 18%; bottom: 18%; left: 4px; width: 2px; border-radius: 1px; background: var(--gl-accent); opacity: 0; transition: opacity .15s; }
+.gl-md th:hover > .gl-col-resize::after, .gl-col-resize:focus-visible::after, .gl-col-resize.active::after { opacity: .9; }
+.gl-col-resize:focus-visible { outline: none; }
+body.gl-resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
+.gl-table-fixed { table-layout: fixed; }
+.gl-table-fixed th, .gl-table-fixed td { min-width: 0; overflow-wrap: anywhere; }
+@media print { .gl-col-resize { display: none; } }
+.gl-table-scroll:focus-visible { outline: 2px solid var(--gl-accent); outline-offset: 2px; }
+@media print { .gl-table-wrap { display: block; } .gl-table-scroll { width: auto; max-width: 100%; overflow: visible; } }
 .gl-md th, .gl-md td { border: 1px solid var(--gl-border); padding: 6px 12px; } .gl-md th { background: var(--gl-surface); }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: .2em 0; }
 .hljs { color: var(--gl-fg); }

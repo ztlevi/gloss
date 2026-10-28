@@ -42,7 +42,7 @@ export function initMotion({ config, root }) {
 
 // Blocks fade up the first time they scroll into view. Purely visual: text, layout and selection are unchanged.
 function revealBlocks(root, onScroll) {
-  const direct = ':scope > p, :scope > ul, :scope > ol, :scope > pre, :scope > table, :scope > blockquote, :scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > hr';
+  const direct = ':scope > p, :scope > ul, :scope > ol, :scope > pre, :scope > .gl-table-wrap, :scope > blockquote, :scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > hr';
   const els = [];
   root.querySelectorAll('.gl-md').forEach((b) => els.push(...b.querySelectorAll(direct)));
   root.querySelectorAll('figure[data-gloss-figure]').forEach((f) => els.push(f));

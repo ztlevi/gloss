@@ -43,6 +43,7 @@ Rules:
 - Indentation of the whole block is stripped, so you may indent for readability.
 - Split long docs into several blocks by section (`id="background"`, `id="design"`). Do not put the whole doc in one block: comments, diffs and orphan detection work per block.
 - Never reuse or rename an id of a block that has comments. If you must move content, keep the id on the block that still holds the commented text.
+- Tables are plain GFM pipe tables; wide ones are fine (readers can scroll them and resize columns), so prefer one clear table over splitting a wide comparison into several.
 - Other raw HTML directly under `<main>` is allowed and passes through to the markdown export verbatim.
 
 Config (optional) lives in `<script type="application/json" id="gloss-config">`:

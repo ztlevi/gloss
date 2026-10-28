@@ -19,6 +19,23 @@ export function createMarkdown() {
   return md;
 }
 
+// Tables can be wider than the reading column: the wrapper centres them on the column and the inner box
+// scrolls horizontally when even the available page width is not enough (see .gl-table-* in ui.css).
+function wrapTables(block) {
+  for (const t of block.querySelectorAll(':scope > table')) {
+    const wrap = document.createElement('div');
+    wrap.className = 'gl-table-wrap';
+    const scroll = document.createElement('div');
+    scroll.className = 'gl-table-scroll';
+    scroll.tabIndex = 0; // keyboard users can scroll a wide table
+    scroll.setAttribute('role', 'region');
+    scroll.setAttribute('aria-label', 'Table');
+    t.replaceWith(wrap);
+    scroll.append(t);
+    wrap.append(scroll);
+  }
+}
+
 export const isUi = (el) => el.hasAttribute('data-gloss-ui');
 export const isMdScript = (el) => el.matches('script[type="text/markdown"]');
 export const isFigure = (el) => el.matches('figure[data-gloss-figure]');
@@ -33,6 +50,7 @@ export function renderAll(root) {
       div.className = 'gl-md';
       div.dataset.block = el.id || `block-${++n}`;
       div.innerHTML = md.render(dedent(el.textContent));
+      wrapTables(div);
       el.after(div);
     } else if (isFigure(el)) {
       renderFigure(el);

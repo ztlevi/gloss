@@ -9,6 +9,7 @@ import { makeZip } from './zip.js';
 import { icon, swapIcon } from './icons.js';
 import { initMotion } from './motion.js';
 import { createToc } from './toc.js';
+import { initTables } from './tables.js';
 
 // document.currentScript is only set while the script first runs; capture it now to locate sibling assets (katex/).
 const SCRIPT_SRC = document.currentScript?.src || '';
@@ -59,6 +60,7 @@ function boot() {
   watchSystemTheme(config);
   renderAll(root);
 
+  initTables(root);
   const motion = initMotion({ config, root });
   const toc = config.toc === false ? null : createToc({ root, onScroll: motion.onScroll, isOff: motion.isOff });
 

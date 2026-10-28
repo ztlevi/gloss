@@ -10,10 +10,13 @@ export const DEMO = path.join(ROOT, 'examples', 'demo.html');
 export const cli = (...args) => execFileSync('node', [CLI, ...args], { encoding: 'utf8' });
 
 // A scratch copy of the demo in a temp dir (script src is rewritten to an absolute path to dist).
-export function scratchDemo(name = 'demo.html') {
+// Autosave is off by default here so tests of the manual Save flow stay deterministic; pass { autosave: true } to keep the shipped default.
+export function scratchDemo(name = 'demo.html', opts = {}) {
+  if (typeof name === 'object') { opts = name; name = 'demo.html'; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gloss-'));
   const file = path.join(dir, name);
-  const html = fs.readFileSync(DEMO, 'utf8').replace('src="../dist/gloss.js"', `src="${path.join(ROOT, 'dist', 'gloss.js')}"`);
+  let html = fs.readFileSync(DEMO, 'utf8').replace('src="../dist/gloss.js"', `src="${path.join(ROOT, 'dist', 'gloss.js')}"`);
+  if (!opts.autosave) html = html.replace('"theme": "auto"', '"theme": "auto", "autosave": false');
   fs.writeFileSync(file, html);
   return { dir, file };
 }

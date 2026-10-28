@@ -14,11 +14,16 @@ export const docName = () => decodeURIComponent(location.pathname.split('/').pop
 // Only trust a source that looks like a gloss doc (a user may pick another file in the save dialog).
 const isDoc = (s) => typeof s === 'string' && /id=["']gloss-(config|comments)["']/.test(s);
 
+// returns { text, stamp }: stamp is the file's lastModified when read through a handle (used to detect concurrent edits)
 async function readSource(handle) {
-  if (handle) { try { const t = await (await handle.getFile()).text(); if (isDoc(t)) return t; } catch {} }
-  try { const r = await fetch(location.href.split('#')[0], { cache: 'no-store' }); if (r.ok) { const t = await r.text(); if (isDoc(t)) return t; } } catch {}
+  if (handle) { try { const f = await handle.getFile(); const text = await f.text(); if (isDoc(text)) return { text, stamp: f.lastModified }; } catch {} }
+  try { const r = await fetch(location.href.split('#')[0], { cache: 'no-store' }); if (r.ok) { const text = await r.text(); if (isDoc(text)) return { text, stamp: undefined }; } } catch {}
   return null; // file:// pages cannot fetch themselves
 }
+const stampOf = async (handle) => { try { return (await handle.getFile()).lastModified; } catch { return undefined; } };
+const RW = { mode: 'readwrite' };
+// The file picker and the permission prompt need a recent user gesture; autosave must never trigger them without one.
+const hasGesture = () => navigator.userActivation?.isActive ?? true;
 
 /**
  * pristine: DOM serialised before rendering (last-resort source; re-serialisation normalises attributes).
@@ -33,7 +38,8 @@ export function createSaver({ pristine, getComments, setComments, base }) {
 
   // Prefer the real file's bytes and change only the comments block; merge in what changed on disk meanwhile.
   async function compose(readFrom) {
-    const src = await readSource(readFrom);
+    const read = await readSource(readFrom);
+    const src = read?.text;
     let list = getComments(), merged = false;
     if (src) {
       try {
@@ -43,42 +49,60 @@ export function createSaver({ pristine, getComments, setComments, base }) {
       } catch { /* unreadable comments block: overwrite it with ours */ }
     }
     const html = writeComments(src || pristine, list);
-    return { html, list, merged, exact: !!src };
+    return { html, list, merged, exact: !!src, stamp: read?.stamp };
   }
 
-  async function save() {
-    if (window.showSaveFilePicker) {
-      try {
-        handle = handle || (await idbGet(key)) || null;
-        if (handle && (await handle.queryPermission({ mode: 'readwrite' })) !== 'granted') {
-          if ((await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') handle = null;
-        }
-        if (!handle) {
-          handle = await window.showSaveFilePicker({ suggestedName: docName(), types: [{ description: 'HTML', accept: { 'text/html': ['.html', '.htm'] } }] });
-          await idbSet(key, handle);
-        }
-        const r = await compose(handle);
-        const w = await handle.createWritable();
-        await w.write(r.html);
-        await w.close();
-        baseline = JSON.parse(JSON.stringify(r.list));
-        if (r.merged) setComments(r.list);
-        return { mode: 'file', merged: r.merged, exact: r.exact };
-      } catch (e) {
-        if (e.name === 'AbortError') return { mode: 'cancelled' };
-        handle = null; // fall through to a plain download
+  const remember = (r) => { baseline = JSON.parse(JSON.stringify(r.list)); if (r.merged) setComments(r.list); };
+
+  function download() {
+    return compose(null).then((r) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([r.html], { type: 'text/html' }));
+      a.download = docName();
+      document.body.append(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      remember(r);
+      return { mode: 'download', merged: r.merged, exact: r.exact };
+    });
+  }
+
+  /**
+   * Manual save (default): writes the file, asking for it the first time; falls back to a download.
+   * auto: for autosave. Never downloads, never opens the picker or permission prompt without a recent user gesture,
+   * and reports why it could not save instead: needs-gesture | unsupported | cancelled | denied | error.
+   */
+  async function save({ auto = false } = {}) {
+    if (!window.showSaveFilePicker) return auto ? { mode: 'unsupported' } : download();
+    try {
+      handle = handle || (await idbGet(key)) || null;
+      if (handle && (await handle.queryPermission(RW)) !== 'granted') {
+        if (auto && !hasGesture()) return { mode: 'needs-gesture' };
+        if ((await handle.requestPermission(RW)) !== 'granted') { handle = null; if (auto) return { mode: 'denied' }; }
       }
+      if (!handle) {
+        if (auto && !hasGesture()) return { mode: 'needs-gesture' };
+        handle = await window.showSaveFilePicker({ suggestedName: docName(), types: [{ description: 'HTML', accept: { 'text/html': ['.html', '.htm'] } }] });
+        await idbSet(key, handle);
+      }
+      // read-merge-write; if the file changed between our read and our write (e.g. the AI saved it), read again
+      let r;
+      for (let attempt = 0; ; attempt++) {
+        r = await compose(handle);
+        const now = await stampOf(handle);
+        if (r.stamp === undefined || now === undefined || now === r.stamp || attempt >= 2) break;
+      }
+      const w = await handle.createWritable();
+      await w.write(r.html);
+      await w.close();
+      remember(r);
+      return { mode: 'file', merged: r.merged, exact: r.exact };
+    } catch (e) {
+      if (e.name === 'AbortError') return { mode: 'cancelled' };
+      handle = null;
+      if (auto) return { mode: 'error', error: e };
     }
-    const r = await compose(null);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([r.html], { type: 'text/html' }));
-    a.download = docName();
-    document.body.append(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    baseline = JSON.parse(JSON.stringify(r.list));
-    if (r.merged) setComments(r.list);
-    return { mode: 'download', merged: r.merged, exact: r.exact };
+    return download();
   }
 
   return { serialize, save, getHandle: () => handle };

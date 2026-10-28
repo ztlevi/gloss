@@ -62,6 +62,7 @@ Config (optional) lives in `<script type="application/json" id="gloss-config">`:
 | `progress` | `true` | reading-progress bar under the toolbar |
 | `toc` | `true` | floating contents rail built from h2/h3 (wide screens, needs 2+ headings) |
 | `scrollReveal` | `true` | blocks fade up as they scroll into view |
+| `autosave` | `true` | save comment changes into the file automatically; `false` means Save only |
 
 Themes (14): light `atom-one-light`, `tokyo-night-day`, `ayu-light`, `paper-and-ink` (serif essay), `emerald-editorial` (navy/emerald magazine), `editorial-tri-tone` (cream, burgundy, section markers), `block-frame` (neobrutalist); dark `atom-one-dark`, `tokyo-night`, `terminal-green` (monospace), `dark-botanical` (elegant serif), `pink-script` (late-night editorial), `8-bit-orbit` (pixel arcade), `cosmic-violet` (grid, stars, gradients). Pick one that fits the document's tone; most load a web font only while selected.
 
@@ -100,7 +101,7 @@ Rules:
 - **Never delete comments or edit other people's comment text.** Only change status via `resolve`.
 - If your edit removes the quoted text, resolve the comment anyway; otherwise it shows as "orphaned".
 - Addressed comments are hidden in the browser until the reader toggles **Show addressed**; they keep your note.
-- The page saves with a read-modify-write merge, so it is safe for the human to still have the tab open while you edit the file. They need to reload to see your text changes.
+- The page autosaves the human's comment changes into the file (Chrome/Edge, after a one-time file permission), using a read-modify-write merge. It is therefore safe for the human to have the tab open while you edit the file: your text changes and `resolve` results are kept. They need to reload to see your text changes. Re-run `gloss comments` before you start, since new or edited comments may have arrived while you worked.
 
 ## 5. Export to markdown
 

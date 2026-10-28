@@ -81,7 +81,7 @@ Everything is plain text an AI can write and edit. See [`skills/gloss/SKILL.md`]
 | Tables | Wide tables grow past the reading column (centred, up to the free page width, clear of the contents rail and comment sidebar) and scroll sideways beyond that. Drag the edge of a header cell to resize a column (double-click or Home resets, arrow keys nudge); widths are remembered per document in your browser and never change the file or the markdown export |
 | Comments | Select text → Comment. **Enter** adds it, **Shift+Enter** inserts a new line, **Esc** cancels. Sidebar with resolve / reopen / reply / **edit** / delete (replies are editable too; edited text is marked `edited`). Stored in the HTML as JSON |
 | Addressed | The AI (or you) marks comments done; **Show addressed** toggles them |
-| Save | Toolbar **Save** rewrites only the comments block of the real file (Chrome/Edge). Elsewhere it downloads the file |
+| Save | **Autosave is on by default** (Chrome/Edge): about a second after you add, edit, reply to, resolve or delete a comment, the comments block of the real file is rewritten. The first time, the browser asks you to choose the file (once). **Save** does it on demand. Elsewhere Save downloads the file. Set `"autosave": false` to turn it off |
 | Export | **Export ▸ Download as .zip** (`doc.md` + `images/`), or `gloss export` to write the same files to a folder (default: next to the HTML) |
 
 ## CLI
@@ -96,10 +96,11 @@ gloss inline <doc.html> [-o out.html]
 ```
 `export` drives headless Chrome through Playwright (system Chrome is used; falls back to Playwright's Chromium).
 ## Config (`<script type="application/json" id="gloss-config">`)
-`theme`, `lightTheme`, `darkTheme`, `fonts` (default `true`; `false` never loads web fonts), `animations`, `progress`, `toc`, `scrollReveal` (all default `true`), `imageFormat` (`svg`|`png`), `imageDir` (`images`), `exportDir` (`.`), `mdName`, `author`, `katexCss`, `reveal`.
+`theme`, `lightTheme`, `darkTheme`, `fonts` (default `true`; `false` never loads web fonts), `animations`, `progress`, `toc`, `scrollReveal`, `autosave` (all default `true`), `imageFormat` (`svg`|`png`), `imageDir` (`images`), `exportDir` (`.`), `mdName`, `author`, `katexCss`, `reveal`.
 
 ## Notes and limits
-- **Save needs the File System Access API** (Chrome/Edge). Safari/Firefox download the file and you replace the original. The first Save asks you to pick the file once; the handle is remembered.
+- **Autosave and Save need the File System Access API** (Chrome/Edge). The first write asks you to pick the file, and the browser may ask again for permission in a later session; that prompt needs a click or keypress, so autosave waits for your next edit (or a click on Save) rather than interrupting you. Safari/Firefox cannot write files: nothing is saved automatically there and **Save** downloads the file for you to replace the original. If you cancel the picker, autosave stays off until you click Save.
+- Each write reads the file first, merges comments by id, and replaces only the comments block, so changes the AI made to the document meanwhile are kept. If the file changes between that read and the write (the AI saved at the same moment), it reads again before writing.
 - Saving reads the current file, merges comments by id (so AI resolutions made while the tab was open are kept), and replaces only the comments block. Without file access (download fallback over `file://`) it falls back to the page's own serialisation of the source, which normalises attribute syntax but keeps content.
 - **Opening Finder:** `gloss export --reveal` (or `"reveal": true` in config) selects the exported `.md` in Finder (`open -R`; Explorer/`xdg-open` elsewhere).
 - **Export ▸ Download as .zip** gives `doc.zip` containing `doc.md` and an `images/` folder; it works in every browser and lands in your Downloads folder. **Copy markdown** puts the markdown on the clipboard.

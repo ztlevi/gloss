@@ -18,7 +18,7 @@ const DEFAULTS = {
   theme: 'auto', lightTheme: 'atom-one-light', darkTheme: 'tokyo-night',
   imageFormat: 'svg', imageDir: 'images', exportDir: '.', mdName: null,
   author: 'You', katexCss: null, fonts: true,
-  animations: true, progress: true, toc: true, scrollReveal: true,
+  animations: true, progress: true, toc: true, scrollReveal: true, autosave: true,
 };
 
 function readConfig() {
@@ -73,7 +73,11 @@ function boot() {
 
   let dirty = false;
   let booted = false;
-  const saveBtn = labeled('save', 'Save', { 'data-act': 'save', title: 'Write comments back into this HTML file' });
+  let rev = 0; // bumped on every real edit, so a save only clears the dirty flag if nothing changed while it ran
+  const autosaveOn = config.autosave !== false;
+  let autoTimer, autoRunning = false, autoAgain = false, autoPaused = false;
+  const told = new Set();
+  const saveBtn = labeled('save', 'Save', { 'data-act': 'save', title: autosaveOn ? 'Comments are saved to this file automatically. Click to save now.' : 'Write comments back into this HTML file' });
   const toast = h('div', { class: 'gl-toast', 'data-gloss-ui': '', role: 'status' });
   let toastTimer;
   const say = (msg) => { toast.textContent = msg; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2600); };
@@ -82,7 +86,7 @@ function boot() {
   let lastOpen = 0;
   const comments = createComments({
     root, initial: readEmbeddedComments(), config,
-    onChange: () => { dirty = true; saveBtn.classList.add('gl-dirty'); },
+    onChange: () => { if (!booted) return; dirty = true; rev++; saveBtn.classList.add('gl-dirty'); scheduleAutosave(); },
     onCountChange: ({ open }) => {
       countEl.textContent = String(open);
       countEl.hidden = open === 0;
@@ -134,20 +138,56 @@ function boot() {
   }
 
   let savedTimer;
-  saveBtn.onclick = async () => {
-    const r = await saver.save();
-    if (r.mode === 'cancelled') return;
-    dirty = false;
-    saveBtn.classList.remove('gl-dirty');
-    const note = r.merged ? ' (merged changes made to the file since it was opened)' : '';
-    say(r.mode === 'file' ? `Saved ${docName()}${note}` : `Downloaded ${docName()}${note}. Replace the original file with it.`);
-    // brief confirmation on the button itself
+  const flashSaved = () => {
     clearTimeout(savedTimer);
     swapIcon(saveBtn, 'check');
     saveBtn.classList.add('saved');
     saveBtn.querySelector('.gl-label').textContent = 'Saved';
     savedTimer = setTimeout(() => { swapIcon(saveBtn, 'save'); saveBtn.classList.remove('saved'); saveBtn.querySelector('.gl-label').textContent = 'Save'; }, 1600);
   };
+  const tellOnce = (k, msg) => { if (!told.has(k)) { told.add(k); say(msg); } };
+  const clearDirty = (at) => { if (rev === at) { dirty = false; saveBtn.classList.remove('gl-dirty'); } };
+
+  saveBtn.onclick = async () => {
+    const at = rev;
+    const r = await saver.save();
+    if (r.mode === 'cancelled') return;
+    clearDirty(at);
+    autoPaused = false; // a manual save re-arms autosave
+    const note = r.merged ? ' (merged changes made to the file since it was opened)' : '';
+    say(r.mode === 'file' ? `Saved ${docName()}${note}` : `Downloaded ${docName()}${note}. Replace the original file with it.`);
+    flashSaved();
+  };
+
+  // Autosave: shortly after the last real comment edit, write the file (see save.js for the browser's permission rules).
+  function scheduleAutosave() {
+    if (!autosaveOn || autoPaused) return;
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(runAutosave, 700);
+  }
+  async function runAutosave() {
+    if (!autosaveOn || autoPaused || !dirty) return;
+    if (autoRunning) { autoAgain = true; return; }
+    autoRunning = true;
+    const at = rev;
+    try {
+      const r = await saver.save({ auto: true });
+      if (r.mode === 'file') {
+        clearDirty(at);
+        flashSaved();
+        r.merged ? say(`Autosaved ${docName()} (merged changes made to the file since it was opened)`)
+          : tellOnce('autosaved', `Autosave is on: changes are saved to ${docName()} as you make them.`);
+      } else if (r.mode === 'needs-gesture') tellOnce('gesture', 'Autosave needs your permission to write this file: click Save once.');
+      else if (r.mode === 'unsupported') { autoPaused = true; tellOnce('unsupported', 'Autosave is not available in this browser. Save downloads the file.'); }
+      else if (r.mode === 'cancelled' || r.mode === 'denied') { autoPaused = true; tellOnce('declined', 'Autosave is off until you click Save.'); }
+      else if (r.mode === 'error') tellOnce('error', `Autosave failed (${r.error?.message || 'unknown error'}). Click Save.`);
+    } finally {
+      autoRunning = false;
+      if (autoAgain) { autoAgain = false; scheduleAutosave(); }
+    }
+  }
+  // leaving the tab: flush a pending change now instead of waiting for the timer
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && dirty) { clearTimeout(autoTimer); runAutosave(); } });
 
   const mdName = () => config.mdName || docName().replace(/\.html?$/i, '') + '.md';
 
@@ -195,6 +235,7 @@ function boot() {
     buildExport: (opts) => buildExport(root, config, opts),
     readComments: () => readComments(saver.serialize()),
     isDirty: () => dirty,
+    autosave: { enabled: autosaveOn, paused: () => autoPaused, flush: runAutosave },
     toc: toc && { count: toc.count, active: toc.active },
     motion: { isOff: motion.isOff, progress: motion.progress },
   };

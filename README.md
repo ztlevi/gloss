@@ -13,6 +13,8 @@ AI-authored documents as **one HTML file**: markdown + KaTeX math + diagram-desi
 ```
 Restart Claude Code; the `gloss` skill then triggers when you ask for an HTML doc or to address its comments. Everything works out of the box except `gloss export`, which needs `playwright-core`: if it asks, run `npm install --omit=dev` in the installed plugin folder (`~/.claude/plugins/cache/gloss/gloss/<version>`). For a private repo, Claude Code uses your normal git credentials (set `GITHUB_TOKEN` for background updates). Update later with `/plugin marketplace update gloss`.
 
+**Update** after new commits are on GitHub: `/plugin marketplace update gloss`, then `/plugin update gloss@gloss`, then restart Claude Code (or `/reload-plugins`). Claude Code treats a plugin as unchanged while `version` in `.claude-plugin/plugin.json` is the same, so bump that version when you publish changes.
+
 **From a local checkout (for development):**
 ```
 cd path/to/gloss && npm install && npm run build && npm link     # builds dist/gloss.js, puts `gloss` on PATH

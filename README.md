@@ -50,7 +50,12 @@ gloss export <doc.html> [--out DIR] [--format svg|png] [--name FILE.md] [--revea
 gloss inline <doc.html> [-o out.html]
 ```
 `export` drives headless Chrome through Playwright (system Chrome is used; falls back to Playwright's Chromium).
-Install the skill for Claude Code with `ln -s "$PWD/skills/gloss" ~/.claude/skills/gloss`.
+### Install the skill (Claude Code)
+```
+cd path/to/gloss && npm install && npm run build && npm link     # builds dist/gloss.js and puts `gloss` on PATH
+mkdir -p ~/.claude/skills && ln -s "$PWD/skills/gloss" ~/.claude/skills/gloss
+```
+Restart Claude Code (or start a new session); `gloss` then appears in the skill list and triggers when you ask for an HTML doc. For a single project instead of every project, link it into that project's `.claude/skills/gloss`.
 
 ## Config (`<script type="application/json" id="gloss-config">`)
 `theme`, `lightTheme`, `darkTheme`, `fonts` (default `true`; `false` never loads web fonts), `animations`, `progress`, `toc`, `scrollReveal` (all default `true`), `imageFormat` (`svg`|`png`), `imageDir` (`images`), `exportDir` (`.`), `mdName`, `author`, `katexCss`, `reveal`.

@@ -9,8 +9,9 @@ A Gloss doc is one `.html` file: markdown blocks + figures + a JSON comment stor
 Humans read it in a browser, select text to comment, and click Save. You read those comments, revise, and mark them done.
 
 The skill and the tool share one name: **`gloss`** (skill `gloss`, command `gloss`, runtime `gloss.js`, package `gloss`).
-Run `command -v gloss` first. If it is missing, run `npm install && npm run build && npm link` once in `<repo>` (the directory two levels above this SKILL.md), or substitute `node <repo>/bin/gloss.mjs` for `gloss` in every command below.
+Run `command -v gloss` first. If it is missing, run `npm install && npm run build && npm link` once in `<repo>`, or substitute `node <repo>/bin/gloss.mjs` for `gloss` in every command below.
 The runtime must be built (`npm run build` in `<repo>` creates `dist/gloss.js`).
+`<repo>` is the Gloss checkout: two directories above this skill's **real** path. The skill is usually installed as a symlink, so resolve it first (`readlink -f ~/.claude/skills/gloss` gives `<repo>/skills/gloss`).
 
 ## 1. Create
 

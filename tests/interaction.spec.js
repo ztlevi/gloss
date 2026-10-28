@@ -9,14 +9,14 @@ test.describe('icons', () => {
   test('every toolbar button and menu item has an aria-hidden icon and an accessible name', async ({ page }) => {
     const { file } = scratchDemo();
     await open(page, file);
-    const buttons = page.locator('.gl-toolbar > button, .gl-toolbar > .gl-menu > button'); // menu items are checked separately
+    const buttons = page.locator('.gl-toolbar > button, .gl-toolbar > .gl-menu > button, .gl-toolbar .gl-savegroup > button, .gl-toolbar .gl-savegroup .gl-menu > button'); // menu items are checked separately
     expect(await buttons.count()).toBeGreaterThanOrEqual(5);
     for (const b of await buttons.all()) {
       expect(await b.locator('svg.gl-ic[aria-hidden="true"]').count()).toBeGreaterThanOrEqual(1);
       expect((await b.getAttribute('aria-label')) || '').not.toBe('');
     }
     await page.click('button[data-act=export]');
-    const items = page.locator('.gl-menu-items button');
+    const items = page.locator('.gl-toolbar > .gl-menu .gl-menu-items button');
     expect(await items.count()).toBe(2);
     for (const it of await items.all()) expect(await it.locator('svg.gl-ic').count()).toBe(1);
     await expect(page.locator('select[data-act=theme]')).toHaveAttribute('aria-label', 'Theme');
@@ -61,7 +61,7 @@ test.describe('micro-interactions', () => {
   test('export menu animates open and closed; Escape closes it', async ({ page }) => {
     const { file } = scratchDemo();
     await open(page, file);
-    const items = page.locator('.gl-menu-items');
+    const items = page.locator('.gl-toolbar > .gl-menu .gl-menu-items');
     await expect(items).toBeHidden();
     await page.click('button[data-act=export]');
     await expect(page.locator('button[data-act=export]')).toHaveAttribute('aria-expanded', 'true');

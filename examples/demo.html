@@ -8,6 +8,16 @@
 { "theme": "auto", "lightTheme": "atom-one-light", "darkTheme": "tokyo-night", "imageFormat": "svg", "imageDir": "images", "exportDir": "." }
 </script>
 <script src="../dist/gloss.js" defer></script>
+<script>
+addEventListener("load", function () {
+  if (window.Gloss) return;
+  var s = document.querySelector("script[src*=gloss]"), d = document.createElement("div");
+  d.style.cssText = "font:14px/1.5 system-ui,sans-serif;max-width:720px;margin:24px auto;padding:14px 18px;border:2px solid #c0392b;border-radius:8px;background:#fff5f4;color:#611";
+  d.innerHTML = "<b>This is a Gloss document, but the Gloss runtime did not load.</b><br>It looks for <code></code>. Fix the script path, or run <code>gloss inline</code> on this file to make a copy that works anywhere.";
+  d.querySelector("code").textContent = s ? s.getAttribute("src") : "gloss.js";
+  document.body.prepend(d);
+});
+</script>
 </head>
 <body>
 <main id="gloss">

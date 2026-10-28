@@ -95,7 +95,7 @@ test.describe('markdown export (browser)', () => {
     const { file } = scratchDemo();
     await open(page, file);
     await page.click('button[data-act=export]');
-    await expect(page.locator('.gl-menu-items button')).toHaveText(['Download as .zip (md + images/)', 'Copy markdown']);
+    await expect(page.locator('.gl-toolbar > .gl-menu .gl-menu-items button')).toHaveText(['Download as .zip (md + images/)', 'Copy markdown']);
     await expect(page.locator('button[data-act=save-as]')).toHaveCount(0);
   });
 });

@@ -132,6 +132,10 @@ button.primary { background: var(--gl-accent) !important; color: var(--gl-bg) !i
 .gl-toolbar button:hover, .gl-sidebar button:hover, .gl-pop button:hover { transform: translateY(-1px); }
 .gl-toolbar button:active, .gl-sidebar button:active, .gl-pop button:active { transform: scale(.96); }
 .gl-toolbar button:focus-visible, .gl-toolbar select:focus-visible, .gl-sidebar button:focus-visible, .gl-pop button:focus-visible, .gl-toc a:focus-visible { outline: 2px solid var(--gl-accent); outline-offset: 2px; }
+.gl-savegroup { display: inline-flex; }
+.gl-savegroup > button[data-act=save] { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.gl-savegroup .gl-menu { display: inline-flex; }
+.gl-savegroup .gl-menu > button { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding: 6px 7px; }
 .gl-select { display: inline-flex; align-items: center; gap: 6px; color: var(--gl-muted); }
 .gl-select select { cursor: pointer; }
 .gl-toolbar { animation: gl-drop .38s cubic-bezier(.2,.8,.3,1) both; }

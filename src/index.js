@@ -74,7 +74,9 @@ function boot() {
   let dirty = false;
   let booted = false;
   let rev = 0; // bumped on every real edit, so a save only clears the dirty flag if nothing changed while it ran
-  const autosaveOn = config.autosave !== false;
+  const autoKey = 'gloss:autosave:' + location.pathname;
+  let autosaveOn = config.autosave !== false;
+  try { const v = localStorage.getItem(autoKey); if (v === '1') autosaveOn = true; else if (v === '0') autosaveOn = false; } catch {}
   let autoTimer, autoRunning = false, autoAgain = false, autoPaused = false;
   const told = new Set();
   const saveBtn = labeled('save', 'Save', { 'data-act': 'save', title: autosaveOn ? 'Comments are saved to this file automatically. Click to save now.' : 'Write comments back into this HTML file' });
@@ -97,8 +99,11 @@ function boot() {
   booted = true;
   dirty = false; // the initial highlight pass is not a user edit
   saveBtn.classList.remove('gl-dirty');
+  // where this page lives, so the user can tell which file to choose in the picker
+  const where = () => { try { if (location.protocol === 'file:') return decodeURIComponent(location.pathname).split('/').filter(Boolean).slice(-3).join('/'); } catch {} return docName(); };
   const saver = createSaver({
     pristine, base: comments.get(), getComments: () => comments.get(), setComments: (l) => comments.load(l),
+    beforePick: () => say(`Choose the file to save to. This document is ".../${where()}"`),
   });
 
   // ----- toolbar -----
@@ -148,16 +153,72 @@ function boot() {
   const tellOnce = (k, msg) => { if (!told.has(k)) { told.add(k); say(msg); } };
   const clearDirty = (at) => { if (rev === at) { dirty = false; saveBtn.classList.remove('gl-dirty'); } };
 
-  saveBtn.onclick = async () => {
+  let savedName = null;
+  const refreshTitle = () => {
+    saveBtn.title = `${savedName ? `Saves to ${savedName}. ` : ''}Autosave is ${autosaveOn ? 'on' : 'off'}. Click to save now.`;
+  };
+  // true when the write went to a file that was not a Gloss document: a copy, not the page being viewed (already announced)
+  const noteSave = (r) => {
+    if (r.mode !== 'file') return false;
+    savedName = r.name;
+    refreshTitle();
+    if (r.exact !== false) return false;
+    const k = 'copy:' + r.name;
+    if (!told.has(k)) {
+      told.add(k);
+      say(`Saved a NEW file "${r.name}": a copy of this page, not the page itself. To update the original (.../${where()}), use Save ▾ → "Save to a different file…" and choose it.`);
+    }
+    return true;
+  };
+  async function doSave({ pick = false } = {}) {
     const at = rev;
-    const r = await saver.save();
+    const r = await saver.save({ pick });
     if (r.mode === 'cancelled') return;
     clearDirty(at);
     autoPaused = false; // a manual save re-arms autosave
-    const note = r.merged ? ' (merged changes made to the file since it was opened)' : '';
-    say(r.mode === 'file' ? `Saved ${docName()}${note}` : `Downloaded ${docName()}${note}. Replace the original file with it.`);
+    if (!noteSave(r)) {
+      const note = r.merged ? ' (merged changes made to the file since it was opened)' : '';
+      say(r.mode === 'file' ? `Saved ${r.name || docName()}${note}`
+        : `Downloaded ${docName()}${note}${r.reason ? ` (file access failed: ${r.reason})` : ''}. Replace the original file with it.`);
+    }
     flashSaved();
+  }
+  saveBtn.onclick = () => doSave();
+  refreshTitle();
+  saver.peekName().then((n) => { if (n) { savedName = n; refreshTitle(); } });
+
+  // Save menu: save now, save to a different file, autosave switch
+  const saveMenu = h('div', { class: 'gl-menu' });
+  const saveCaret = h('button', { 'data-act': 'save-menu', 'aria-label': 'Save options', title: 'Save options', 'aria-haspopup': 'true', 'aria-expanded': 'false' });
+  saveCaret.append(icon('chevron', 14));
+  const saveItems = h('div', { class: 'gl-menu-items', role: 'menu' });
+  const closeSaveMenu = () => { saveMenu.classList.remove('open'); saveCaret.setAttribute('aria-expanded', 'false'); };
+  const saveItem = (label, act, iconName, fn) => {
+    const b = h('button', { 'data-act': act, role: 'menuitem' });
+    b.append(icon(iconName), h('span', null, label));
+    b.onclick = async () => { closeSaveMenu(); try { await fn(b); } catch (e) { if (e.name !== 'AbortError') { console.error(e); say('Save failed: ' + e.message); } } };
+    saveItems.append(b);
+    return b;
   };
+  saveItem('Save now', 'save-now', 'save', () => doSave());
+  saveItem('Save to a different file…', 'save-pick', 'copy', () => doSave({ pick: true }));
+  const autoItem = saveItem('', 'autosave-toggle', 'check', () => {
+    autosaveOn = !autosaveOn;
+    try { localStorage.setItem(autoKey, autosaveOn ? '1' : '0'); } catch {}
+    if (autosaveOn) { autoPaused = false; if (dirty) scheduleAutosave(); } else clearTimeout(autoTimer);
+    syncAutoItem();
+    say(autosaveOn ? 'Autosave is on.' : 'Autosave is off. Click Save to write the file.');
+  });
+  function syncAutoItem() {
+    autoItem.querySelector('svg.gl-ic').replaceWith(icon(autosaveOn ? 'check' : 'x'));
+    autoItem.querySelector('span').textContent = `Autosave: ${autosaveOn ? 'on' : 'off'} (click to turn ${autosaveOn ? 'off' : 'on'})`;
+    autoItem.setAttribute('role', 'menuitemcheckbox');
+    autoItem.setAttribute('aria-checked', String(autosaveOn));
+    refreshTitle();
+  }
+  syncAutoItem();
+  saveCaret.onclick = (e) => { e.stopPropagation(); closeMenu(); const open = saveMenu.classList.toggle('open'); saveCaret.setAttribute('aria-expanded', String(open)); };
+  saveMenu.append(saveCaret, saveItems);
 
   // Autosave: shortly after the last real comment edit, write the file (see save.js for the browser's permission rules).
   function scheduleAutosave() {
@@ -175,8 +236,10 @@ function boot() {
       if (r.mode === 'file') {
         clearDirty(at);
         flashSaved();
-        r.merged ? say(`Autosaved ${docName()} (merged changes made to the file since it was opened)`)
-          : tellOnce('autosaved', `Autosave is on: changes are saved to ${docName()} as you make them.`);
+        if (!noteSave(r)) {
+          r.merged ? say(`Autosaved ${r.name || docName()} (merged changes made to the file since it was opened)`)
+            : tellOnce('autosaved', `Autosave is on: changes are saved to ${r.name || docName()} as you make them.`);
+        }
       } else if (r.mode === 'needs-gesture') tellOnce('gesture', 'Autosave needs your permission to write this file: click Save once.');
       else if (r.mode === 'unsupported') { autoPaused = true; tellOnce('unsupported', 'Autosave is not available in this browser. Save downloads the file.'); }
       else if (r.mode === 'cancelled' || r.mode === 'denied') { autoPaused = true; tellOnce('declined', 'Autosave is off until you click Save.'); }
@@ -215,12 +278,12 @@ function boot() {
     await navigator.clipboard.writeText((await buildExport(root, config)).md);
     say('Markdown copied (image links point to ' + config.imageDir + '/)');
   });
-  menuBtn.onclick = (e) => { e.stopPropagation(); const open = menu.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', String(open)); };
-  document.addEventListener('click', closeMenu);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+  menuBtn.onclick = (e) => { e.stopPropagation(); closeSaveMenu(); const open = menu.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', String(open)); };
+  document.addEventListener('click', () => { closeMenu(); closeSaveMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenu(); closeSaveMenu(); } });
   menu.append(menuBtn, items);
 
-  const bar = h('div', { class: 'gl-toolbar', 'data-gloss-ui': '' }, title, h('span', { class: 'gl-spacer' }), ...(tocBtn ? [tocBtn] : []), themeBox, doneBtn, commentsBtn, saveBtn, menu);
+  const bar = h('div', { class: 'gl-toolbar', 'data-gloss-ui': '' }, title, h('span', { class: 'gl-spacer' }), ...(tocBtn ? [tocBtn] : []), themeBox, doneBtn, commentsBtn, h('div', { class: 'gl-savegroup' }, saveBtn, saveMenu), menu);
   document.body.prepend(bar);
   document.body.append(toast);
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); } });
@@ -235,7 +298,7 @@ function boot() {
     buildExport: (opts) => buildExport(root, config, opts),
     readComments: () => readComments(saver.serialize()),
     isDirty: () => dirty,
-    autosave: { enabled: autosaveOn, paused: () => autoPaused, flush: runAutosave },
+    autosave: { get enabled() { return autosaveOn; }, paused: () => autoPaused, flush: runAutosave },
     toc: toc && { count: toc.count, active: toc.active },
     motion: { isOff: motion.isOff, progress: motion.progress },
   };

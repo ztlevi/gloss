@@ -17,6 +17,9 @@ export function scratchDemo(name = 'demo.html', opts = {}) {
   const file = path.join(dir, name);
   let html = fs.readFileSync(DEMO, 'utf8').replace('src="../dist/gloss.js"', `src="${path.join(ROOT, 'dist', 'gloss.js')}"`);
   if (!opts.autosave) html = html.replace('"theme": "auto"', '"theme": "auto", "autosave": false');
+  // a relative runtime path, as in a hand-made or scaffolded doc (breaks when the file is copied elsewhere)
+  if (opts.relativeRuntime) html = html.replace(`src="${path.join(ROOT, 'dist', 'gloss.js')}"`, `src="${path.relative(dir, path.join(ROOT, 'dist', 'gloss.js'))}"`);
+  if (opts.brokenRuntime) html = html.replace(`src="${path.join(ROOT, 'dist', 'gloss.js')}"`, 'src="../nowhere/gloss.js"');
   fs.writeFileSync(file, html);
   return { dir, file };
 }

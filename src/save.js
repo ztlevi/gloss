@@ -9,6 +9,8 @@ const idb = () => new Promise((res, rej) => {
 const idbGet = async (k) => { try { const db = await idb(); return await new Promise((res) => { const q = db.transaction('h').objectStore('h').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); } catch { return undefined; } };
 const idbSet = async (k, v) => { try { const db = await idb(); db.transaction('h', 'readwrite').objectStore('h').put(v, k); } catch {} };
 
+const idbDel = async (k) => { try { const db = await idb(); db.transaction('h', 'readwrite').objectStore('h').delete(k); } catch {} };
+
 export const docName = () => decodeURIComponent(location.pathname.split('/').pop() || 'doc.html');
 
 // Only trust a source that looks like a gloss doc (a user may pick another file in the save dialog).
@@ -22,6 +24,11 @@ async function readSource(handle) {
 }
 const stampOf = async (handle) => { try { return (await handle.getFile()).lastModified; } catch { return undefined; } };
 const RW = { mode: 'readwrite' };
+
+// A copy written somewhere else (Save into a different file, or a download) would lose a relative
+// <script src="../dist/gloss.js">. Point the copy at the runtime by its full URL so it still opens.
+const absolutizeRuntime = (html) => html.replace(/(<script\b[^>]*\ssrc=)(["'])([^"']*gloss(?:\.min)?\.js)\2/i,
+  (m, pre, q, src) => (/^[a-z][a-z0-9+.-]*:/i.test(src) ? m : `${pre}${q}${new URL(src, location.href).href}${q}`));
 // The file picker and the permission prompt need a recent user gesture; autosave must never trigger them without one.
 const hasGesture = () => navigator.userActivation?.isActive ?? true;
 
@@ -29,7 +36,7 @@ const hasGesture = () => navigator.userActivation?.isActive ?? true;
  * pristine: DOM serialised before rendering (last-resort source; re-serialisation normalises attributes).
  * base: comments as loaded. setComments: replaces the in-memory list after a merge.
  */
-export function createSaver({ pristine, getComments, setComments, base }) {
+export function createSaver({ pristine, getComments, setComments, base, beforePick }) {
   const key = location.href.split('#')[0];
   let handle = null;
   let baseline = JSON.parse(JSON.stringify(base));
@@ -37,7 +44,7 @@ export function createSaver({ pristine, getComments, setComments, base }) {
   const serialize = () => writeComments(pristine, getComments());
 
   // Prefer the real file's bytes and change only the comments block; merge in what changed on disk meanwhile.
-  async function compose(readFrom) {
+  async function compose(readFrom, { copy = false } = {}) {
     const read = await readSource(readFrom);
     const src = read?.text;
     let list = getComments(), merged = false;
@@ -48,14 +55,15 @@ export function createSaver({ pristine, getComments, setComments, base }) {
         list = next;
       } catch { /* unreadable comments block: overwrite it with ours */ }
     }
-    const html = writeComments(src || pristine, list);
+    // no readable gloss document at the target (or a download): this is a copy, so keep its runtime reachable
+    const html = writeComments(copy || !src ? absolutizeRuntime(src || pristine) : src, list);
     return { html, list, merged, exact: !!src, stamp: read?.stamp };
   }
 
   const remember = (r) => { baseline = JSON.parse(JSON.stringify(r.list)); if (r.merged) setComments(r.list); };
 
   function download() {
-    return compose(null).then((r) => {
+    return compose(null, { copy: true }).then((r) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([r.html], { type: 'text/html' }));
       a.download = docName();
@@ -68,22 +76,34 @@ export function createSaver({ pristine, getComments, setComments, base }) {
   }
 
   /**
-   * Manual save (default): writes the file, asking for it the first time; falls back to a download.
+   * Manual save (default): writes the file; asks which file the first time, or whenever the remembered one cannot be used;
+   * falls back to a download only when the browser has no file access.
+   * pick: always show the file picker ("Save to a different file").
    * auto: for autosave. Never downloads, never opens the picker or permission prompt without a recent user gesture,
    * and reports why it could not save instead: needs-gesture | unsupported | cancelled | denied | error.
    */
-  async function save({ auto = false } = {}) {
+  async function save({ auto = false, pick = false } = {}) {
     if (!window.showSaveFilePicker) return auto ? { mode: 'unsupported' } : download();
+    let picked = false;
     try {
-      handle = handle || (await idbGet(key)) || null;
-      if (handle && (await handle.queryPermission(RW)) !== 'granted') {
-        if (auto && !hasGesture()) return { mode: 'needs-gesture' };
-        if ((await handle.requestPermission(RW)) !== 'granted') { handle = null; if (auto) return { mode: 'denied' }; }
+      handle = pick ? null : handle || (await idbGet(key)) || null;
+      if (handle) {
+        let perm = 'stale';
+        try { perm = await handle.queryPermission(RW); } catch { /* the remembered file is gone or unusable */ }
+        if (perm === 'stale') { handle = null; await idbDel(key); }
+        else if (perm !== 'granted') {
+          if (auto && !hasGesture()) return { mode: 'needs-gesture' };
+          let ok = false;
+          try { ok = (await handle.requestPermission(RW)) === 'granted'; } catch { /* stale */ }
+          if (!ok) { handle = null; if (auto) return { mode: 'denied' }; } // manual: fall through and ask which file
+        }
       }
       if (!handle) {
         if (auto && !hasGesture()) return { mode: 'needs-gesture' };
+        beforePick?.({ auto });
         handle = await window.showSaveFilePicker({ suggestedName: docName(), types: [{ description: 'HTML', accept: { 'text/html': ['.html', '.htm'] } }] });
         await idbSet(key, handle);
+        picked = true;
       }
       // read-merge-write; if the file changed between our read and our write (e.g. the AI saved it), read again
       let r;
@@ -96,14 +116,17 @@ export function createSaver({ pristine, getComments, setComments, base }) {
       await w.write(r.html);
       await w.close();
       remember(r);
-      return { mode: 'file', merged: r.merged, exact: r.exact };
+      return { mode: 'file', merged: r.merged, exact: r.exact, name: handle.name, picked };
     } catch (e) {
       if (e.name === 'AbortError') return { mode: 'cancelled' };
       handle = null;
       if (auto) return { mode: 'error', error: e };
+      return { ...(await download()), reason: e.message };
     }
-    return download();
   }
 
-  return { serialize, save, getHandle: () => handle };
+  // name of the remembered save target, without prompting for anything (for the button tooltip)
+  const peekName = async () => (handle || (await idbGet(key)))?.name || null;
+
+  return { serialize, save, getHandle: () => handle, peekName };
 }

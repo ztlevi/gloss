@@ -117,7 +117,7 @@ Humans use **Export ▸ Download as .zip** in the toolbar (same layout: `doc.md`
 ```
 gloss inline docs/design.html -o docs/design.standalone.html
 ```
-Embeds the runtime and KaTeX fonts so the file works anywhere with no sibling files.
+Embeds the runtime and KaTeX fonts so the file works anywhere with no sibling files. Use it before sending a document to someone or moving it out of the repo: a normal document finds its runtime through the relative `<script src>` path and shows a "runtime did not load" message if that path is wrong.
 
 ## Checklist before handing a doc to the user
 - Open `gloss export` once: it fails loudly if the runtime throws.

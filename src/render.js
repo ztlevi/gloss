@@ -1,0 +1,89 @@
+import MarkdownIt from 'markdown-it';
+import katexPlugin from '@vscode/markdown-it-katex';
+import hljs from 'highlight.js/lib/common';
+import { dedent } from './shared/doc.js';
+
+export function createMarkdown() {
+  const md = new MarkdownIt({
+    html: true,
+    linkify: true,
+    highlight(code, lang) {
+      if (lang && hljs.getLanguage(lang)) {
+        const html = hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
+        return `<pre><code class="hljs language-${lang}">${html}</code></pre>`;
+      }
+      return '';
+    },
+  });
+  md.use(katexPlugin.default || katexPlugin, { throwOnError: false });
+  return md;
+}
+
+export const isUi = (el) => el.hasAttribute('data-gloss-ui');
+export const isMdScript = (el) => el.matches('script[type="text/markdown"]');
+export const isFigure = (el) => el.matches('figure[data-gloss-figure]');
+
+export function renderAll(root) {
+  const md = createMarkdown();
+  let n = 0;
+  for (const el of [...root.children]) {
+    if (isUi(el)) continue;
+    if (isMdScript(el)) {
+      const div = document.createElement('div');
+      div.className = 'gl-md';
+      div.dataset.block = el.id || `block-${++n}`;
+      div.innerHTML = md.render(dedent(el.textContent));
+      el.after(div);
+    } else if (isFigure(el)) {
+      renderFigure(el);
+    }
+  }
+}
+
+// Diagram CSS is written for a standalone page (:root/body selectors, @font-face). Inside a shadow root
+// :root and body match nothing, and @font-face is ignored, so rewrite the former and hoist the latter.
+function adaptCss(css, hoisted) {
+  css = css.replace(/@import[^;]+;/g, (m) => (hoisted.push(m), ''));
+  css = css.replace(/@font-face\s*\{[^}]*\}/g, (m) => (hoisted.push(m), ''));
+  return css.replace(/(^|[,{};]\s*)(html|body|:root)(?![\w-])/g, (_, pre, tok) => pre + (tok === 'body' ? '.gl-root' : ':host'));
+}
+
+const hoistedSeen = new Set();
+function hoistToHead(text) {
+  if (hoistedSeen.has(text)) return;
+  hoistedSeen.add(text);
+  const s = document.createElement('style');
+  s.dataset.glossFonts = '';
+  s.textContent = text;
+  document.head.append(s);
+}
+
+function renderFigure(fig) {
+  const tpl = fig.querySelector(':scope > template');
+  if (!tpl) return;
+  fig.dataset.block = fig.id;
+  const host = document.createElement('div');
+  host.className = 'gl-figure-host';
+  const shadow = host.attachShadow({ mode: 'open' });
+  const frag = tpl.content.cloneNode(true);
+
+  for (const link of frag.querySelectorAll('link[rel~="stylesheet"]')) {
+    if (!document.head.querySelector(`link[href="${link.getAttribute('href')}"]`)) document.head.append(link);
+    else link.remove();
+  }
+  const hoisted = [];
+  for (const st of frag.querySelectorAll('style')) st.textContent = adaptCss(st.textContent, hoisted);
+  if (hoisted.length) hoistToHead(hoisted.join('\n'));
+
+  const fit = fig.dataset.fit === 'scroll' ? '' : 'svg{min-width:0!important;width:100%;height:auto}';
+  const base = document.createElement('style');
+  base.textContent =
+    ':host{display:block}' +
+    '.gl-root{min-height:0!important;padding:1rem!important;display:block!important;border-radius:8px;overflow-x:auto}' +
+    '.frame{max-width:none!important}' + fit;
+  const wrap = document.createElement('div');
+  wrap.className = 'gl-root';
+  wrap.append(frag);
+  shadow.append(base, wrap);
+  fig.prepend(host);
+}

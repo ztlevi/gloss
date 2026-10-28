@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gloss demo</title>
+<script type="application/json" id="gloss-config">
+{ "theme": "auto", "lightTheme": "atom-one-light", "darkTheme": "tokyo-night", "imageFormat": "svg", "imageDir": "images", "exportDir": "." }
+</script>
+<script src="../dist/gloss.js" defer></script>
+</head>
+<body>
+<main id="gloss">
+
+<script type="text/markdown" id="intro">
+# Gloss demo
+
+Gloss turns a single HTML file into a reviewable document. Inline math like $E = mc^2$ renders with KaTeX, and so does display math:
+
+$$\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}$$
+
+Diagrams come from the diagram-design skill and stay vector graphics:
+</script>
+
+<figure data-gloss-figure id="flow" data-alt="Gloss authoring loop">
+  <template>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+<style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;   /* white-smoke */
+      --color-ink:     #2d3142;   /* jet-black */
+      --color-muted:   #4f5d75;   /* blue-slate */
+      --color-accent:  #bf4520;   /* burnt-tangerine */
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    /* The SVG holds its readable width (min-width == the viewBox width, so the
+       type ramp is never silently scaled down). This wrapper lets a narrow
+       screen scroll the diagram instead of the whole page. */
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 960px; display: block; }
+    /* Paper has no scrollbar, so the local scroller would clip instead of
+       scroll. Let the diagram scale down to the sheet: smaller but whole
+       beats sharp but cut off. Must come after the svg rule above - a media
+       query adds no specificity, so a later plain rule would win. */
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+<div class="diagram-container">
+<svg viewBox="0 0 960 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="gloss-flow-title gloss-flow-desc">
+        <title id="gloss-flow-title">Gloss authoring loop</title>
+        <desc id="gloss-flow-desc">An AI writes doc.html, the gloss.js runtime renders it, and the doc exports to markdown plus images.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+
+          <!-- OPTIONAL: dot-pattern background. Uncomment the <pattern> and the second <rect> below if you want the dotted paper look. -->
+          <!--
+          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          -->
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <g transform="translate(0 -90)">
+        <!-- <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/> -->
+
+        <path d="M 212,150 H 284" fill="none" stroke="#4f5d75" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="218.0" y="132" width="60" height="12" rx="2" fill="#f5f5f5"/>
+<text x="248.0" y="141" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">WRITES</text>
+<path d="M 496,150 H 568" fill="none" stroke="#2e5aa8" stroke-width="1" marker-end="url(#arrow-link)"/>
+<rect x="502.0" y="132" width="60" height="12" rx="2" fill="#f5f5f5"/>
+<text x="532.0" y="141" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">RENDERS</text>
+<path d="M 780,150 H 852" fill="none" stroke="#bf4520" stroke-width="1" marker-end="url(#arrow-accent)"/>
+<rect x="786.0" y="132" width="60" height="12" rx="2" fill="#f5f5f5"/>
+<text x="816.0" y="141" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EXPORTS</text>
+<rect x="40" y="110" width="172" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="110" width="172" height="80" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+<text x="50" y="126" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">AUTHOR</text>
+<text x="126.0" y="156.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">AI author</text>
+<text x="126.0" y="172.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Claude + skills</text>
+<rect x="284" y="110" width="212" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="284" y="110" width="212" height="80" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+<text x="294" y="126" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">SOURCE</text>
+<text x="390.0" y="156.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">doc.html</text>
+<text x="390.0" y="172.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">markdown · math · figures</text>
+<rect x="568" y="110" width="212" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="568" y="110" width="212" height="80" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+<text x="578" y="126" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">RUNTIME</text>
+<text x="674.0" y="156.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">gloss.js</text>
+<text x="674.0" y="172.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">themes · comments</text>
+<rect x="852" y="110" width="68" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="852" y="110" width="68" height="80" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+<text x="862" y="126" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.08em">OUT</text>
+<text x="886.0" y="156.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">.md</text>
+<text x="886.0" y="172.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">+ images</text>
+
+      </g>
+      </svg>
+</div>
+  </template>
+  <figcaption>Figure 1. The authoring loop</figcaption>
+</figure>
+
+<script type="text/markdown" id="details">
+## Code and tables
+
+### Syntax highlighting
+
+```python
+def greet(name: str) -> str:
+    return f"hello {name}"
+```
+
+### Tables
+
+| Theme | Kind |
+|---|---|
+| Atom One Light | light |
+| Tokyo Night | dark |
+
+## Comments
+
+Select any sentence to leave a comment. The next revision round reads open comments and marks them done.
+
+## Export
+
+Use **Export ▸ Download as .zip**. The archive holds `demo.md` and an `images/` subfolder with the figures. From a terminal, `gloss export examples/demo.html --reveal` writes the same files next to the HTML and selects the result in Finder.
+
+**Save** writes your comments back into this file.
+</script>
+
+
+<script type="text/markdown" id="motion">
+## Themes and motion
+
+Gloss ships fourteen themes, from the Atom, Tokyo Night and Ayu palettes to editorial, neobrutalist, retro-arcade and cosmic styles. Pick one from the palette menu in the toolbar; the choice is remembered for next time, and `"theme": "auto"` follows your operating system's light or dark setting.
+
+### Reading aids
+
+A thin progress bar under the toolbar fills as you scroll. On wide screens a contents rail on the left tracks which section you are in and jumps to any heading when clicked. Both are visual only: they never change what is saved or exported.
+
+Blocks fade up the first time they scroll into view, buttons respond to hover and press, the export menu pops open, and new comment cards slide into the sidebar.
+
+### Reduced motion
+
+Every animation switches off when your system asks for reduced motion, or when the document sets `"animations": false` in its config. Content is always fully visible and selectable, with or without motion.
+
+### Keep going
+
+Select any phrase in this section to try the comment flow on a longer page, then watch the count badge on the Comments button bump and the highlight pulse once.
+</script>
+
+</main>
+<script type="application/json" id="gloss-comments">
+[
+  {
+    "id": "c_demo_open",
+    "anchor": { "block": "intro", "quote": "reviewable document", "prefix": "a single HTML file into a ", "suffix": ". Inline math like", "start": 40 },
+    "body": "Say who the reviewers are.",
+    "author": "You", "created": "2026-10-27T10:00:00.000Z", "status": "open", "replies": []
+  },
+  {
+    "id": "c_demo_done",
+    "anchor": { "block": "details", "quote": "Select any sentence", "prefix": "", "suffix": " to leave a comment.", "start": 0 },
+    "body": "Mention that done comments can be hidden.",
+    "author": "You", "created": "2026-10-27T09:00:00.000Z", "status": "done",
+    "resolvedBy": "claude", "resolvedAt": "2026-10-27T11:00:00.000Z",
+    "resolution": "Added the Show addressed toggle to the toolbar.", "replies": []
+  }
+]
+</script>
+</body>
+</html>

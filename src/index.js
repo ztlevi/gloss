@@ -1,0 +1,204 @@
+import css from './ui.css';
+import { THEMES, themeCss, applyTheme, setThemePref, watchSystemTheme } from './themes.js';
+import { renderAll } from './render.js';
+import { createComments } from './comments.js';
+import { createSaver, docName } from './save.js';
+import { buildExport, download } from './export.js';
+import { readComments } from './shared/doc.js';
+import { makeZip } from './zip.js';
+import { icon, swapIcon } from './icons.js';
+import { initMotion } from './motion.js';
+import { createToc } from './toc.js';
+
+// document.currentScript is only set while the script first runs; capture it now to locate sibling assets (katex/).
+const SCRIPT_SRC = document.currentScript?.src || '';
+
+const DEFAULTS = {
+  theme: 'auto', lightTheme: 'atom-one-light', darkTheme: 'tokyo-night',
+  imageFormat: 'svg', imageDir: 'images', exportDir: '.', mdName: null,
+  author: 'You', katexCss: null, fonts: true,
+  animations: true, progress: true, toc: true, scrollReveal: true,
+};
+
+function readConfig() {
+  const el = document.getElementById('gloss-config');
+  let user = {};
+  try { user = el ? JSON.parse(el.textContent) : {}; } catch (e) { console.warn('[gloss] invalid #gloss-config JSON', e); }
+  return { ...DEFAULTS, ...user };
+}
+
+function readEmbeddedComments() {
+  const el = document.getElementById('gloss-comments');
+  if (!el || !el.textContent.trim()) return [];
+  try { return JSON.parse(el.textContent); } catch (e) { console.warn('[gloss] invalid #gloss-comments JSON', e); return []; }
+}
+
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) k === 'class' ? (e.className = v) : e.setAttribute(k, v);
+  e.append(...kids);
+  return e;
+};
+
+function boot() {
+  // Snapshot the untouched source first: Save writes this back (plus comments), never the rendered DOM.
+  const pristine = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const config = readConfig();
+  const root = document.getElementById('gloss') || document.body;
+
+  const style = h('style', { id: 'gloss-style' });
+  style.textContent = themeCss() + '\n' + css;
+  document.head.append(style);
+
+  if (!document.getElementById('gloss-katex')) {
+    const href = config.katexCss || (SCRIPT_SRC && SCRIPT_SRC.replace(/[^/]*$/, 'katex/katex.min.css'));
+    if (href) document.head.append(h('link', { rel: 'stylesheet', href, id: 'gloss-katex-link' }));
+  }
+
+  applyTheme(config);
+  watchSystemTheme(config);
+  renderAll(root);
+
+  const motion = initMotion({ config, root });
+  const toc = config.toc === false ? null : createToc({ root, onScroll: motion.onScroll, isOff: motion.isOff });
+
+  // button = icon + text label; the label is hidden on narrow screens but stays as the accessible name
+  const labeled = (name, text, attrs = {}) => {
+    const b = h('button', { 'aria-label': text, ...attrs });
+    b.append(icon(name), h('span', { class: 'gl-label' }, text));
+    return b;
+  };
+
+  let dirty = false;
+  let booted = false;
+  const saveBtn = labeled('save', 'Save', { 'data-act': 'save', title: 'Write comments back into this HTML file' });
+  const toast = h('div', { class: 'gl-toast', 'data-gloss-ui': '', role: 'status' });
+  let toastTimer;
+  const say = (msg) => { toast.textContent = msg; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2600); };
+
+  const countEl = h('span', { class: 'gl-count' }, '0');
+  let lastOpen = 0;
+  const comments = createComments({
+    root, initial: readEmbeddedComments(), config,
+    onChange: () => { dirty = true; saveBtn.classList.add('gl-dirty'); },
+    onCountChange: ({ open }) => {
+      countEl.textContent = String(open);
+      countEl.hidden = open === 0;
+      if (booted && open !== lastOpen && open > 0) { countEl.classList.remove('bump'); void countEl.offsetWidth; countEl.classList.add('bump'); }
+      lastOpen = open;
+    },
+  });
+  booted = true;
+  dirty = false; // the initial highlight pass is not a user edit
+  saveBtn.classList.remove('gl-dirty');
+  const saver = createSaver({
+    pristine, base: comments.get(), getComments: () => comments.get(), setComments: (l) => comments.load(l),
+  });
+
+  // ----- toolbar -----
+  const title = h('span', { class: 'gl-title' }, document.title || docName());
+  const group = (label, dark) => h('optgroup', { label },
+    ...Object.entries(THEMES).filter(([, t]) => t.dark === dark).map(([id, t]) => h('option', { value: id }, t.label)));
+  const themeSel = h('select', { 'aria-label': 'Theme', 'data-act': 'theme' }, h('option', { value: 'auto' }, 'Theme: Auto'),
+    group('Light', false), group('Dark', true));
+  themeSel.value = document.documentElement.dataset.themePref;
+  themeSel.onchange = () => setThemePref(config, themeSel.value);
+  const themeBox = h('label', { class: 'gl-select' });
+  themeBox.append(icon('palette'), themeSel);
+
+  const commentsBtn = labeled('message', 'Comments', { 'data-act': 'comments' });
+  commentsBtn.append(countEl);
+  commentsBtn.onclick = () => comments.toggleSidebar();
+
+  const doneBtn = labeled('eyeOff', 'Show addressed', { 'data-act': 'toggle-addressed', 'aria-pressed': String(comments.isShowingDone()) });
+  doneBtn.append(h('span', { class: 'gl-switch' }, h('i')));
+  const syncDone = () => { const v = comments.isShowingDone(); doneBtn.setAttribute('aria-pressed', String(v)); doneBtn.querySelector('svg.gl-ic').replaceWith(icon(v ? 'eye' : 'eyeOff')); };
+  syncDone();
+  doneBtn.onclick = () => { comments.setShowDone(!comments.isShowingDone()); syncDone(); };
+
+  let tocBtn = null;
+  if (toc) {
+    let tocOn = true;
+    try { tocOn = localStorage.getItem('gloss:toc') !== '0'; } catch {}
+    document.body.classList.add('gl-has-toc');
+    document.body.classList.toggle('gl-toc-on', tocOn);
+    tocBtn = labeled('list', 'Contents', { 'data-act': 'toc', 'aria-pressed': String(tocOn) });
+    tocBtn.onclick = () => {
+      tocOn = !document.body.classList.contains('gl-toc-on');
+      document.body.classList.toggle('gl-toc-on', tocOn);
+      tocBtn.setAttribute('aria-pressed', String(tocOn));
+      try { localStorage.setItem('gloss:toc', tocOn ? '1' : '0'); } catch {}
+    };
+  }
+
+  let savedTimer;
+  saveBtn.onclick = async () => {
+    const r = await saver.save();
+    if (r.mode === 'cancelled') return;
+    dirty = false;
+    saveBtn.classList.remove('gl-dirty');
+    const note = r.merged ? ' (merged changes made to the file since it was opened)' : '';
+    say(r.mode === 'file' ? `Saved ${docName()}${note}` : `Downloaded ${docName()}${note}. Replace the original file with it.`);
+    // brief confirmation on the button itself
+    clearTimeout(savedTimer);
+    swapIcon(saveBtn, 'check');
+    saveBtn.classList.add('saved');
+    saveBtn.querySelector('.gl-label').textContent = 'Saved';
+    savedTimer = setTimeout(() => { swapIcon(saveBtn, 'save'); saveBtn.classList.remove('saved'); saveBtn.querySelector('.gl-label').textContent = 'Save'; }, 1600);
+  };
+
+  const mdName = () => config.mdName || docName().replace(/\.html?$/i, '') + '.md';
+
+  const menu = h('div', { class: 'gl-menu' });
+  const menuBtn = labeled('download', 'Export', { 'data-act': 'export', 'aria-haspopup': 'true', 'aria-expanded': 'false' });
+  menuBtn.append(icon('chevron', 14));
+  const items = h('div', { class: 'gl-menu-items', role: 'menu' });
+  const closeMenu = () => { menu.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); };
+  const item = (label, act, iconName, fn) => {
+    const b = h('button', { 'data-act': act, role: 'menuitem' });
+    b.append(icon(iconName), h('span', null, label));
+    b.onclick = async () => { closeMenu(); try { await fn(); } catch (e) { if (e.name !== 'AbortError') { console.error(e); say('Export failed: ' + e.message); } } };
+    items.append(b);
+  };
+  item('Download as .zip (md + images/)', 'export-zip', 'archive', async () => {
+    const out = await buildExport(root, config);
+    const enc = new TextEncoder();
+    const bytes = (im) => (im.encoding === 'base64' ? Uint8Array.from(atob(im.data), (c) => c.charCodeAt(0)) : enc.encode(im.data));
+    const zip = makeZip([{ path: mdName(), data: enc.encode(out.md) }, ...out.images.map((im) => ({ path: im.path, data: bytes(im) }))]);
+    const name = mdName().replace(/\.md$/i, '') + '.zip';
+    download(name, zip, 'application/zip');
+    say(`Downloaded ${name}: ${mdName()} + ${config.imageDir}/ (${out.images.length} image(s)). Unzip it where you want it.`);
+  });
+  item('Copy markdown', 'export-copy', 'copy', async () => {
+    await navigator.clipboard.writeText((await buildExport(root, config)).md);
+    say('Markdown copied (image links point to ' + config.imageDir + '/)');
+  });
+  menuBtn.onclick = (e) => { e.stopPropagation(); const open = menu.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', String(open)); };
+  document.addEventListener('click', closeMenu);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+  menu.append(menuBtn, items);
+
+  const bar = h('div', { class: 'gl-toolbar', 'data-gloss-ui': '' }, title, h('span', { class: 'gl-spacer' }), ...(tocBtn ? [tocBtn] : []), themeBox, doneBtn, commentsBtn, saveBtn, menu);
+  document.body.prepend(bar);
+  document.body.append(toast);
+  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); } });
+
+  // Programmatic surface used by the CLI and tests.
+  window.Gloss = {
+    version: '0.1.0',
+    config,
+    themes: Object.keys(THEMES),
+    comments,
+    serialize: saver.serialize,
+    buildExport: (opts) => buildExport(root, config, opts),
+    readComments: () => readComments(saver.serialize()),
+    isDirty: () => dirty,
+    toc: toc && { count: toc.count, active: toc.active },
+    motion: { isOff: motion.isOff, progress: motion.progress },
+  };
+  document.documentElement.dataset.glossReady = '1';
+  document.dispatchEvent(new CustomEvent('gloss:ready'));
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();

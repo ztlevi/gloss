@@ -4,7 +4,34 @@
 
 AI-authored documents as **one HTML file**: markdown + KaTeX math + diagram-design figures, themes, selection comments that live in the file, and export to plain markdown + images.
 
+## Install the skill (Claude Code)
+
+**From GitHub (recommended):** the repo is a Claude Code plugin marketplace.
+```
+/plugin marketplace add ztlevi/gloss
+/plugin install gloss@gloss
+```
+Restart Claude Code; the `gloss` skill then triggers when you ask for an HTML doc or to address its comments. Everything works out of the box except `gloss export`, which needs `playwright-core`: if it asks, run `npm install --omit=dev` in the installed plugin folder (`~/.claude/plugins/cache/gloss/gloss/<version>`). For a private repo, Claude Code uses your normal git credentials (set `GITHUB_TOKEN` for background updates). Update later with `/plugin marketplace update gloss`.
+
+**From a local checkout (for development):**
+```
+cd path/to/gloss && npm install && npm run build && npm link     # builds dist/gloss.js, puts `gloss` on PATH
+mkdir -p ~/.claude/skills && ln -s "$PWD/skills/gloss" ~/.claude/skills/gloss
+```
+For one project only, link into that project's `.claude/skills/gloss` instead.
+
+`dist/` is committed so installs work without a build; run `npm run build` and commit `dist/` after changing `src/` (`npm run check:dist` fails if the committed build is stale).
+
 <p align="center"><img src="docs/screenshots/comments.png" alt="Gloss: a document with its comment sidebar, in the Tokyo Night theme" width="900"></p>
+
+## Quick start
+
+```
+npm install && npm run build && npm link   # dist/gloss.js (+ dist/katex/); puts `gloss` on your PATH
+gloss new docs/a.html --title "My doc"
+open docs/a.html
+```
+Try `examples/demo.html` (open comment, addressed comment, math, code, a diagram).
 
 ## Screenshots
 
@@ -27,14 +54,6 @@ AI-authored documents as **one HTML file**: markdown + KaTeX math + diagram-desi
 <tr><td align="center"><a href="themes/terminal-green.jpg"><img src="themes/terminal-green.jpg" alt="Terminal Green" width="260"></a><br><sub><b>Terminal Green</b></sub></td><td align="center"><a href="themes/dark-botanical.jpg"><img src="themes/dark-botanical.jpg" alt="Dark Botanical" width="260"></a><br><sub><b>Dark Botanical</b></sub></td><td align="center"><a href="themes/pink-script.jpg"><img src="themes/pink-script.jpg" alt="Pink Script, After Hours" width="260"></a><br><sub><b>Pink Script, After Hours</b></sub></td></tr>
 <tr><td align="center"><a href="themes/8-bit-orbit.jpg"><img src="themes/8-bit-orbit.jpg" alt="8-Bit Orbit" width="260"></a><br><sub><b>8-Bit Orbit</b></sub></td><td align="center"><a href="themes/cosmic-violet.jpg"><img src="themes/cosmic-violet.jpg" alt="Cosmic Violet" width="260"></a><br><sub><b>Cosmic Violet</b></sub></td><td></td></tr>
 </table>
-
-
-```
-npm install && npm run build && npm link   # dist/gloss.js (+ dist/katex/); puts `gloss` on your PATH
-gloss new docs/a.html --title "My doc"
-open docs/a.html
-```
-Try `examples/demo.html` (open comment, addressed comment, math, code, a diagram).
 
 ## How a doc looks
 
@@ -75,24 +94,6 @@ gloss export <doc.html> [--out DIR] [--format svg|png] [--name FILE.md] [--revea
 gloss inline <doc.html> [-o out.html]
 ```
 `export` drives headless Chrome through Playwright (system Chrome is used; falls back to Playwright's Chromium).
-### Install the skill (Claude Code)
-
-**From GitHub (recommended):** the repo is a Claude Code plugin marketplace.
-```
-/plugin marketplace add ztlevi/gloss
-/plugin install gloss@gloss
-```
-Restart Claude Code; the `gloss` skill then triggers when you ask for an HTML doc or to address its comments. Everything works out of the box except `gloss export`, which needs `playwright-core`: if it asks, run `npm install --omit=dev` in the installed plugin folder (`~/.claude/plugins/cache/gloss/gloss/<version>`). For a private repo, Claude Code uses your normal git credentials (set `GITHUB_TOKEN` for background updates). Update later with `/plugin marketplace update gloss`.
-
-**From a local checkout (for development):**
-```
-cd path/to/gloss && npm install && npm run build && npm link     # builds dist/gloss.js, puts `gloss` on PATH
-mkdir -p ~/.claude/skills && ln -s "$PWD/skills/gloss" ~/.claude/skills/gloss
-```
-For one project only, link into that project's `.claude/skills/gloss` instead.
-
-`dist/` is committed so installs work without a build; run `npm run build` and commit `dist/` after changing `src/` (`npm run check:dist` fails if the committed build is stale).
-
 ## Config (`<script type="application/json" id="gloss-config">`)
 `theme`, `lightTheme`, `darkTheme`, `fonts` (default `true`; `false` never loads web fonts), `animations`, `progress`, `toc`, `scrollReveal` (all default `true`), `imageFormat` (`svg`|`png`), `imageDir` (`images`), `exportDir` (`.`), `mdName`, `author`, `katexCss`, `reveal`.
 

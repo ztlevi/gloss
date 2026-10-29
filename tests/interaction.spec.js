@@ -396,6 +396,23 @@ test.describe('contents: left-edge indicator and hover', () => {
     await expect(edge(page)).toBeVisible();
   });
 
+  test('a short panel is forgiving: drifting well past its edges, or down to the indicator, keeps it open', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await page.mouse.move(600, 300);
+    await page.mouse.move(3, 300, { steps: 6 });
+    await expect(toc(page)).toBeVisible();
+    const r = await toc(page).boundingBox(), t = await edge(page).boundingBox();
+    await page.mouse.move(r.x + r.width + 50, r.y + r.height + 50, { steps: 5 });   // outside the panel, inside the slack
+    await page.waitForTimeout(900);
+    await expect(toc(page)).toBeVisible();
+    await page.mouse.move(t.x + 2, t.y + t.height / 2, { steps: 8 });              // travelling to the indicator
+    await page.waitForTimeout(900);
+    await expect(toc(page)).toBeVisible();
+    await page.mouse.move(700, 300, { steps: 8 });                                 // really leaving still closes it
+    await expect(toc(page)).toBeHidden();
+  });
+
   test('it stays open while the pointer is over the panel, and entries work', async ({ page }) => {
     const { file } = scratchDemo();
     await open(page, file);

@@ -168,7 +168,7 @@ function boot() {
     toc.el.querySelector('.gl-toc-close')?.addEventListener('click', () => tocBtn.click());
 
     // pointer at the left edge opens it after a short dwell (so brushing past the edge does nothing); moving away closes it
-    const EDGE = 10, TOP = 44;
+    const EDGE = 10, TOP = 44, SLACK_X = 80, SLACK_Y = 72;
     let openTimer = 0, closeTimer = 0;
     // keyboard focus inside the panel: do not close it under the user. (A mouse click also focuses a link; that must not pin it open.)
     const keepOpen = () => toc.el.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
@@ -180,10 +180,13 @@ function boot() {
         else { clearTimeout(openTimer); openTimer = 0; }
         return;
       }
-      const r = toc.el.getBoundingClientRect();
-      const inside = e.clientX <= r.right + 24 && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12;   // a little slack around the panel
+      // generous slack around the panel, and around the edge tab with the strip between them, so a short panel is easy to stay on
+      const r = toc.el.getBoundingClientRect(), t = edge.getBoundingClientRect();
+      const top = Math.min(r.top, t.top), bottom = Math.max(r.bottom, t.bottom);
+      const inside = e.clientX <= r.right + SLACK_X && e.clientY >= r.top - SLACK_Y && e.clientY <= r.bottom + SLACK_Y
+        || e.clientX <= Math.max(t.right, 48) && e.clientY >= top - SLACK_Y && e.clientY <= bottom + SLACK_Y;
       if (inside || keepOpen()) { clearTimeout(closeTimer); closeTimer = 0; }
-      else if (!closeTimer) closeTimer = setTimeout(() => { closeTimer = 0; setPeek(false); }, 250);
+      else if (!closeTimer) closeTimer = setTimeout(() => { closeTimer = 0; setPeek(false); }, 450);
     };
     document.addEventListener('mousemove', onMove, { passive: true });
     document.documentElement.addEventListener('mouseleave', () => { clearTimeout(openTimer); openTimer = 0; if (!keepOpen()) setPeek(false); });

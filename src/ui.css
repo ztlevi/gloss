@@ -187,6 +187,14 @@ mark.gl-hl.fresh { animation: gl-pulse 1.2s ease-out; }
 body.gl-toc-on .gl-toc { display: block; }
 body.gl-toc-overlay .gl-toc { left: 12px; top: 56px; width: min(272px, calc(100vw - 24px)); max-height: calc(100vh - 72px); z-index: 45; padding: 12px 10px 12px 6px;
   background: var(--gl-surface); border: 1px solid var(--gl-border); border-radius: var(--gl-r); box-shadow: 0 12px 32px rgba(0,0,0,.3); }
+.gl-toc-edge { position: fixed; left: 0; top: 50%; translate: 0 -50%; z-index: 44; display: none; align-items: center; justify-content: center;
+  width: 12px; height: 76px; padding: 0; border: 0; border-radius: 0 10px 10px 0; cursor: pointer; color: var(--gl-bg);
+  background: color-mix(in srgb, var(--gl-accent) 60%, transparent); transition: width .18s ease, background-color .18s ease; }
+.gl-toc-edge svg { opacity: 0; transition: opacity .15s; }
+.gl-toc-edge:hover, .gl-toc-edge:focus-visible { width: 24px; background: var(--gl-accent); }
+.gl-toc-edge:hover svg, .gl-toc-edge:focus-visible svg { opacity: 1; }
+.gl-toc-edge:focus-visible { outline: 2px solid var(--gl-fg); outline-offset: 2px; }
+body.gl-has-toc:not(.gl-toc-on) .gl-toc-edge, body.gl-toc-peek .gl-toc-edge { display: flex; }   /* while the contents are hidden or only peeking: click it to keep them open */
 .gl-toc-close { display: none; margin-left: auto; padding: 2px 5px; font: inherit; color: var(--gl-muted); background: transparent; border: 1px solid transparent; border-radius: var(--gl-r); cursor: pointer; align-items: center; }
 .gl-toc-close:hover { color: var(--gl-fg); border-color: var(--gl-border); }
 body.gl-toc-overlay .gl-toc-close { display: inline-flex; }
@@ -210,7 +218,7 @@ html:not([data-motion="off"]).gl-theming, html:not([data-motion="off"]).gl-themi
 html:not([data-motion="off"]).gl-theming .gl-toolbar, html:not([data-motion="off"]).gl-theming .gl-sidebar, html:not([data-motion="off"]).gl-theming .gl-toc a {
   transition: background-color .3s, color .3s, border-color .3s, box-shadow .3s !important; }
 
-@media print { .gl-progress, .gl-toc { display: none !important; } .gl-reveal { opacity: 1 !important; translate: none !important; transition: none !important; } }
+@media print { .gl-progress, .gl-toc, .gl-toc-edge { display: none !important; } .gl-reveal { opacity: 1 !important; translate: none !important; transition: none !important; } }
 
 /* reduced motion / "animations": false. Must stay last so it overrides everything above and in themes. */
 html[data-motion="off"], html[data-motion="off"]::before, html[data-motion="off"]::after,

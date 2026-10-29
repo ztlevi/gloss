@@ -10,6 +10,7 @@ import { icon, swapIcon } from './icons.js';
 import { initMotion } from './motion.js';
 import { createToc } from './toc.js';
 import { initTables } from './tables.js';
+import { ensureFavicon } from './icon.js';
 
 // document.currentScript is only set while the script first runs; capture it now to locate sibling assets (katex/).
 const SCRIPT_SRC = document.currentScript?.src || '';
@@ -47,6 +48,7 @@ function boot() {
   // Snapshot the untouched source first: Save writes this back (plus comments), never the rendered DOM.
   const pristine = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
   const config = readConfig();
+  ensureFavicon(); // after the snapshot above: the default icon is never saved into the document
   const root = document.getElementById('gloss') || document.body;
 
   const style = h('style', { id: 'gloss-style' });
@@ -129,28 +131,66 @@ function boot() {
   syncDone();
   doneBtn.onclick = () => { comments.setShowDone(!comments.isShowingDone()); syncDone(); };
 
-  // Contents rail. Preference: 'on' (user turned it on), 'off', or auto (null = shown when there is room beside the text).
-  // Turned on explicitly it is always shown: docked when there is room, otherwise floating over the page.
+  // Contents rail. It is shown in one of three ways:
+  //  - docked beside the text, when there is room (automatic, unless the user switched it off);
+  //  - pinned: the user switched it on from the toolbar, so it is shown at any width (floating over the page when there is no room);
+  //  - peeking: the pointer is at the left edge of the page; it floats over the page and goes away when the pointer moves off it.
+  // While it is hidden, a small indicator on the left edge shows that it can be opened.
   let tocBtn = null;
   if (toc) {
-    let pref = null;
+    let pref = null;                // 'on' | 'off' | null (automatic)
+    let peek = false;
     try { const v = localStorage.getItem('gloss:toc'); pref = v === '1' ? 'on' : v === '0' ? 'off' : null; } catch {}
     const hasRoom = () => innerWidth >= 1280 && !(document.body.classList.contains('gl-sidebar-open') && innerWidth < 1720);
-    const visible = () => pref === 'on' || (pref !== 'off' && hasRoom());
+    const docked = () => pref !== 'off' && hasRoom();
+    const pinned = () => docked() || pref === 'on';           // visible without the pointer being at the edge
     document.body.classList.add('gl-has-toc');
     tocBtn = labeled('list', 'Contents', { 'data-act': 'toc', title: 'Show or hide the contents' });
+    const edge = h('button', { class: 'gl-toc-edge', 'data-act': 'toc-edge', 'data-gloss-ui': '', 'aria-label': 'Show contents', title: 'Contents: hover here, or click to keep it open' });
+    edge.append(icon('chevronRight', 14));
+    document.body.append(edge);
+
     const apply = () => {
-      const on = visible(), overlay = on && !hasRoom(), cl = document.body.classList;
-      if (cl.contains('gl-toc-on') !== on) cl.toggle('gl-toc-on', on);
+      const shown = pinned() || peek, overlay = shown && !docked(), cl = document.body.classList;
+      if (cl.contains('gl-toc-on') !== shown) cl.toggle('gl-toc-on', shown);
       if (cl.contains('gl-toc-overlay') !== overlay) cl.toggle('gl-toc-overlay', overlay);
-      tocBtn.setAttribute('aria-pressed', String(on));
+      if (cl.contains('gl-toc-peek') !== (peek && !pinned())) cl.toggle('gl-toc-peek', peek && !pinned());
+      tocBtn.setAttribute('aria-pressed', String(pinned()));
     };
+    const setPeek = (v) => { if (peek !== v) { peek = v; apply(); } };
     tocBtn.onclick = () => {
-      pref = visible() ? 'off' : 'on';
+      pref = pinned() ? 'off' : 'on';
+      peek = false;
       try { localStorage.setItem('gloss:toc', pref === 'on' ? '1' : '0'); } catch {}
       apply();
     };
+    edge.onclick = () => tocBtn.click();                        // touch and keyboard: click keeps it open
     toc.el.querySelector('.gl-toc-close')?.addEventListener('click', () => tocBtn.click());
+
+    // pointer at the left edge opens it after a short dwell (so brushing past the edge does nothing); moving away closes it
+    const EDGE = 10, TOP = 44;
+    let openTimer = 0, closeTimer = 0;
+    // keyboard focus inside the panel: do not close it under the user. (A mouse click also focuses a link; that must not pin it open.)
+    const keepOpen = () => toc.el.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+    const onMove = (e) => {
+      if (e.buttons) return;                                    // selecting or dragging: never pop up
+      if (!peek) {
+        const atEdge = e.clientX <= EDGE && e.clientY > TOP;
+        if (atEdge && !pinned()) { if (!openTimer) openTimer = setTimeout(() => { openTimer = 0; setPeek(true); }, 120); }
+        else { clearTimeout(openTimer); openTimer = 0; }
+        return;
+      }
+      const r = toc.el.getBoundingClientRect();
+      const inside = e.clientX <= r.right + 24 && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12;   // a little slack around the panel
+      if (inside || keepOpen()) { clearTimeout(closeTimer); closeTimer = 0; }
+      else if (!closeTimer) closeTimer = setTimeout(() => { closeTimer = 0; setPeek(false); }, 250);
+    };
+    document.addEventListener('mousemove', onMove, { passive: true });
+    document.documentElement.addEventListener('mouseleave', () => { clearTimeout(openTimer); openTimer = 0; if (!keepOpen()) setPeek(false); });
+    edge.addEventListener('focus', () => { if (edge.matches(':focus-visible')) setPeek(true); });   // keyboard users get the same peek (a mouse press focuses the button too, but must just click it)
+    toc.el.addEventListener('focusout', (e) => { if (peek && !toc.el.contains(e.relatedTarget) && e.relatedTarget !== edge) setPeek(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && peek) setPeek(false); });
+
     addEventListener('resize', apply);
     new MutationObserver(apply).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // the comment sidebar opening or closing
     apply();

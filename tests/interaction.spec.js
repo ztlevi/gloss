@@ -359,3 +359,138 @@ test.describe('scroll reveal', () => {
     expect(await h1.evaluate((e) => getComputedStyle(e).transform)).not.toBe('none'); // rotate(-1deg) is intact
   });
 });
+
+test.describe('contents: left-edge indicator and hover', () => {
+  test.use({ viewport: { width: 900, height: 700 } });   // narrow: the contents are hidden by default, so the indicator shows
+  const toc = (page) => page.locator('.gl-toc');
+  const edge = (page) => page.locator('button.gl-toc-edge');
+
+  test('while the contents are hidden a small indicator sits on the left edge; it goes away when they are shown', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await expect(toc(page)).toBeHidden();
+    await expect(edge(page)).toBeVisible();
+    const b = await edge(page).boundingBox();
+    expect(b.x).toBe(0);                                                        // on the page's left edge
+    expect(Math.abs(b.y + b.height / 2 - 350)).toBeLessThan(4);                  // vertically centred
+    expect(b.width).toBeLessThan(16);                                           // unobtrusive until hovered
+    await expect(edge(page)).toHaveAttribute('aria-label', 'Show contents');
+    await page.click('button[data-act=toc]');                                   // pinned
+    await expect(edge(page)).toBeHidden();
+    await page.click('button[data-act=toc]');
+    await expect(edge(page)).toBeVisible();
+  });
+
+  test('moving the cursor to the left edge opens the contents; moving right hides them again', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await page.mouse.move(600, 300);
+    await page.mouse.move(3, 300, { steps: 6 });
+    await expect(toc(page)).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(/gl-toc-peek/);
+    await expect(page.locator('body')).toHaveClass(/gl-toc-overlay/);          // floats over the page, so nothing moves
+    expect(await page.locator('button[data-act=toc]').getAttribute('aria-pressed')).toBe('false');   // a peek is not "pinned"
+    await expect(edge(page)).toBeVisible();                                     // still there: clicking it keeps the panel open
+    await page.mouse.move(700, 300, { steps: 8 });                              // away to the right
+    await expect(toc(page)).toBeHidden();
+    await expect(edge(page)).toBeVisible();
+  });
+
+  test('it stays open while the pointer is over the panel, and entries work', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await page.mouse.move(3, 300);
+    await expect(toc(page)).toBeVisible();
+    const box = await toc(page).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + 60, { steps: 5 });
+    await page.waitForTimeout(700);
+    await expect(toc(page)).toBeVisible();                                      // still there: the pointer is on it
+    await page.click('.gl-toc a:text-is("Reduced motion")');
+    await expect.poll(() => page.evaluate(() => { const t = document.getElementById('h-reduced-motion').getBoundingClientRect().top; return t >= 0 && t < innerHeight; })).toBe(true);
+    await expect(toc(page)).toBeVisible();
+    await page.mouse.move(box.x + box.width + 120, box.y + 60, { steps: 5 });  // a bit to the right of the panel
+    await expect(toc(page)).toBeHidden();
+  });
+
+  test('it does not pop up by accident: quick passes, the toolbar, or dragging a text selection to the edge', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await page.mouse.move(400, 300);
+    await page.mouse.move(2, 300);                                              // brush the edge...
+    await page.mouse.move(400, 300);                                            // ...and leave at once
+    await page.waitForTimeout(450);
+    await expect(toc(page)).toBeHidden();
+    await page.mouse.move(2, 20);                                               // top-left corner is the toolbar, not the page edge
+    await page.waitForTimeout(450);
+    await expect(toc(page)).toBeHidden();
+    await page.mouse.move(400, 300);
+    await page.mouse.down();                                                    // selecting text and overshooting to the left
+    await page.mouse.move(2, 300, { steps: 6 });
+    await page.waitForTimeout(450);
+    await expect(toc(page)).toBeHidden();
+    await page.mouse.up();
+  });
+
+  test('a peek is temporary: it is not remembered, and leaving the window closes it', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await page.mouse.move(3, 300);
+    await expect(toc(page)).toBeVisible();
+    await page.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent('mouseleave')));
+    await expect(toc(page)).toBeHidden();
+    await page.mouse.move(3, 300);
+    await expect(toc(page)).toBeVisible();
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.glossReady === '1');
+    await expect(toc(page)).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('gloss:toc'))).toBeNull();
+  });
+
+  test('clicking the indicator keeps the contents open (touch screens have no hover)', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await edge(page).click();
+    await expect(toc(page)).toBeVisible();
+    await page.mouse.move(700, 300);
+    await page.waitForTimeout(500);
+    await expect(toc(page)).toBeVisible();                                      // pinned, not a peek
+    expect(await page.locator('button[data-act=toc]').getAttribute('aria-pressed')).toBe('true');
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.glossReady === '1');
+    await expect(toc(page)).toBeVisible();
+  });
+
+  test('keyboard: focusing the indicator peeks, Escape closes, Enter keeps it open', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await edge(page).focus();
+    await expect(toc(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(toc(page)).toBeHidden();
+    await edge(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(toc(page)).toBeVisible();
+    expect(await page.locator('button[data-act=toc]').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('switched off on a wide window, hovering still opens it as a floating panel', async ({ page }) => {
+    const { file } = scratchDemo();
+    await page.setViewportSize({ width: 1500, height: 800 });
+    await open(page, file);
+    await page.click('button[data-act=toc]');                                   // off
+    await expect(toc(page)).toBeHidden();
+    await expect(edge(page)).toBeVisible();
+    await page.mouse.move(3, 400);
+    await expect(toc(page)).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(/gl-toc-overlay/);
+    await page.mouse.move(900, 400, { steps: 6 });
+    await expect(toc(page)).toBeHidden();
+  });
+
+  test('no indicator when the contents are disabled or the document has no headings to list', async ({ page }) => {
+    const { file } = scratchDemo();
+    withConfig(file, '"toc": false');
+    await open(page, file);
+    await expect(edge(page)).toHaveCount(0);
+  });
+});

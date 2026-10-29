@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ROOT, open } from './helpers.js';
+import { startGloss, stopAll, raw, login, goodPost } from './server-helpers.js';
 
 // What `/plugin install` gives you: the repository's tracked files, with no node_modules and no build step.
 function installedCopy() {
@@ -16,6 +17,8 @@ function installedCopy() {
   return dir;
 }
 const run = (root, ...args) => execFileSync('node', [path.join(root, 'bin', 'gloss.mjs'), ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+
+test.afterEach(() => stopAll());
 
 test.describe('installed as a plugin (tracked files only)', () => {
   test('manifests are valid and consistent with the skill', () => {
@@ -65,5 +68,27 @@ test.describe('installed as a plugin (tracked files only)', () => {
     expect(err, 'export should fail when playwright-core is missing').toBeDefined();
     expect(err.stderr).toContain('npm install --omit=dev');
     expect(err.stderr).not.toContain('at ModuleLoader');
+  });
+
+  test('gloss serve works from a fresh copy with no install step and saves into the original file', async ({ page }) => {
+    const root = installedCopy();
+    expect(fs.existsSync(path.join(root, 'node_modules'))).toBe(false);
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gloss-work-'));
+    const doc = path.join(work, 'a.html');
+    run(root, 'new', doc, '--title', 'Served');
+    const srv = await startGloss(doc, [], path.join(root, 'bin', 'gloss.mjs'));
+    const cookie = await login(srv);
+    expect((await raw(srv, { path: '/a.html', cookie })).text).toContain('/__gloss/gloss.js');
+    expect((await raw(srv, { path: '/__gloss/gloss.js', cookie })).status).toBe(200);
+    const comment = { id: 'c_p', anchor: { block: 'intro', quote: 'x' }, body: 'saved by the plugin copy', status: 'open', replies: [] };
+    const r = await raw(srv, { method: 'POST', path: '/__gloss/save', cookie, headers: goodPost(srv), body: { doc: '/a.html', comments: [comment], baseline: [] } });
+    expect(r.status).toBe(200);
+    expect(fs.readFileSync(doc, 'utf8')).toContain('saved by the plugin copy');
+    // and a browser can use it
+    await page.addInitScript(() => { delete window.showSaveFilePicker; });
+    await page.goto(srv.url);
+    await page.waitForFunction(() => document.documentElement.dataset.glossReady === '1');
+    await expect(page.locator('.gl-md h1')).toHaveText('Served');
+    expect(await page.evaluate(() => window.Gloss.comments.get().map((c) => c.body))).toContain('saved by the plugin copy');
   });
 });

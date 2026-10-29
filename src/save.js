@@ -36,6 +36,9 @@ const hasGesture = () => navigator.userActivation?.isActive ?? true;
  * pristine: DOM serialised before rendering (last-resort source; re-serialisation normalises attributes).
  * base: comments as loaded. setComments: replaces the in-memory list after a merge.
  */
+// Set by `gloss serve` on the page it serves: saving then goes to the server, which writes the original file.
+const SERVER = typeof window !== 'undefined' ? window.__GLOSS_SERVER__ || null : null;
+
 export function createSaver({ pristine, getComments, setComments, base, beforePick }) {
   const key = location.href.split('#')[0];
   let handle = null;
@@ -75,6 +78,35 @@ export function createSaver({ pristine, getComments, setComments, base, beforePi
     });
   }
 
+  // ----- server mode (gloss serve) -----
+  async function post(route, payload) {
+    const res = await fetch(route, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-Gloss': '1' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      let m = '';
+      try { m = (await res.json()).error; } catch { /* not JSON */ }
+      throw new Error(m || `server returned ${res.status}`);
+    }
+    return res.json();
+  }
+  async function saveToServer() {
+    const j = await post('/__gloss/save', { doc: SERVER.doc, comments: getComments(), baseline });
+    baseline = JSON.parse(JSON.stringify(j.comments));
+    if (j.merged) setComments(j.comments);
+    return { mode: 'file', merged: j.merged, exact: true, name: docName(), path: j.path, picked: false };
+  }
+  // the file changed on disk (e.g. the AI resolved comments): merge its comments into the open page
+  function mergeExternal(fileList) {
+    const next = mergeComments(baseline, getComments(), fileList);
+    baseline = JSON.parse(JSON.stringify(fileList));
+    const changed = JSON.stringify(next) !== JSON.stringify(getComments());
+    if (changed) setComments(next);
+    return changed;
+  }
+
   /**
    * Manual save (default): writes the file; asks which file the first time, or whenever the remembered one cannot be used;
    * falls back to a download only when the browser has no file access.
@@ -83,6 +115,9 @@ export function createSaver({ pristine, getComments, setComments, base, beforePi
    * and reports why it could not save instead: needs-gesture | unsupported | cancelled | denied | error.
    */
   async function save({ auto = false, pick = false } = {}) {
+    if (SERVER) {
+      try { return await saveToServer(); } catch (e) { return { mode: 'error', error: e }; }
+    }
     if (!window.showSaveFilePicker) return auto ? { mode: 'unsupported' } : download();
     let picked = false;
     try {
@@ -126,7 +161,7 @@ export function createSaver({ pristine, getComments, setComments, base, beforePi
   }
 
   // name of the remembered save target, without prompting for anything (for the button tooltip)
-  const peekName = async () => (handle || (await idbGet(key)))?.name || null;
+  const peekName = async () => (SERVER ? SERVER.path : (handle || (await idbGet(key)))?.name || null);
 
-  return { serialize, save, getHandle: () => handle, peekName };
+  return { serialize, save, getHandle: () => handle, peekName, post, mergeExternal };
 }

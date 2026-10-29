@@ -19,6 +19,8 @@ const HELP = `gloss <command>
                                                 mark comments addressed (or reopen them)
   export <doc.html> [--out DIR] [--format svg|png] [--name FILE.md] [--reveal]
                                                 write markdown + images (default: the doc's own directory)
+  serve <doc.html|folder> [--port N] [--open]
+                                                serve on 127.0.0.1 and save comments straight into the original file
   inline <doc.html> [-o out.html]               embed runtime + KaTeX so the file works fully offline
 `;
 
@@ -233,6 +235,27 @@ ${svg}
       for (const im of out.images) console.log(`wrote ${path.join(outDir, im.path)}`);
       if (flags.reveal || config.reveal) reveal(path.join(outDir, mdName));
     } finally { await browser.close(); }
+  },
+
+  async serve({ pos, flags }) {
+    const [target] = pos;
+    if (!target) die('usage: gloss serve <doc.html|folder> [--port N] [--open]');
+    for (const k of Object.keys(flags)) {
+      if (['port', 'open'].includes(k)) continue;
+      if (/^(host|hostname|bind|address|listen|interface)$/.test(k)) die(`gloss serve listens on 127.0.0.1 only and has no --${k} option. To reach it from another machine, use an SSH tunnel: ssh -L 4727:127.0.0.1:4727 <host>`);
+      die(`unknown option --${k}`);
+    }
+    if (!fs.existsSync(target)) die(`cannot find ${target}`);
+    const port = flags.port === undefined ? 4727 : Number(flags.port);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) die('--port must be a number between 0 and 65535');
+    const { startServer } = await import('../src/server.mjs');
+    const srv = await startServer({ target, port, open: !!flags.open, log: (m) => console.error('gloss: ' + m) });
+    console.log(`Gloss is serving ${srv.root}`);
+    console.log(`Open: ${srv.url}`);
+    console.log('Comments are saved straight into the original file. Press Ctrl-C to stop.');
+    const stop = () => srv.close().then(() => process.exit(0));
+    process.on('SIGINT', stop);
+    process.on('SIGTERM', stop);
   },
 
   inline({ pos, flags }) {

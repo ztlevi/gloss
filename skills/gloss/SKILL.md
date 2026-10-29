@@ -79,6 +79,20 @@ Themes (14): light `atom-one-light`, `tokyo-night-day`, `ayu-light`, `paper-and-
 
 The importer copies the diagram's `<style>`/`<link>` and `<svg>` into a `<figure data-gloss-figure>` with a `<template>`; the runtime renders it isolated in a shadow root, and the export bakes the CSS into a standalone SVG (with its background). To revise a diagram: regenerate the file and delete the old `<figure>` before re-importing with the same id. Add `--scroll` to keep the diagram at its native width with horizontal scrolling instead of shrinking to the page.
 
+## 3b. Let the human review it: `gloss serve` (recommended)
+
+When a person is going to read the doc and leave comments, serve it instead of handing over a file path:
+
+```
+gloss serve docs/design.html --open     # run it in the background; leave it running
+```
+- It listens only on `127.0.0.1` and prints `Open: http://127.0.0.1:<port>/design.html?k=<key>`. Give the user that URL. The `k=` value is a one-time key for this run: pass the URL on, but do not post it anywhere else, and do not write it into files.
+- Every comment the human makes is saved into the original `.html` within a second (any browser, no picker). Read them with `gloss comments`, resolve them with `gloss resolve`: the open page picks up your resolves live, and reloads itself if you change the document text (or shows a banner if the human has unsaved work).
+- Re-run `gloss comments` before each round: new or edited comments may have arrived while you worked.
+- There is no option to listen on other interfaces, by design. If the person is on another machine, tell them to use an SSH tunnel (`ssh -L 4727:127.0.0.1:4727 <host>`).
+- Stop the server when the review is over (kill the background process / Ctrl-C). A folder works too (`gloss serve docs/`).
+- Serve only documents you trust: a Gloss doc can contain scripts like any HTML file.
+
 ## 4. Revision round (reading comments)
 
 ```
@@ -101,7 +115,7 @@ Rules:
 - **Never delete comments or edit other people's comment text.** Only change status via `resolve`.
 - If your edit removes the quoted text, resolve the comment anyway; otherwise it shows as "orphaned".
 - Addressed comments are hidden in the browser until the reader toggles **Show addressed**; they keep your note.
-- The page autosaves the human's comment changes into the file (Chrome/Edge, after a one-time file permission), using a read-modify-write merge. It is therefore safe for the human to have the tab open while you edit the file: your text changes and `resolve` results are kept. They need to reload to see your text changes. Re-run `gloss comments` before you start, since new or edited comments may have arrived while you worked.
+- The human's comment changes are saved into the file automatically, by `gloss serve` (any browser) or, when the file is opened directly, by the browser (Chrome/Edge, after a one-time file permission), always with a read-modify-write merge. It is therefore safe for the human to have the tab open while you edit the file: your text changes and `resolve` results are kept. They need to reload to see your text changes. Re-run `gloss comments` before you start, since new or edited comments may have arrived while you worked.
 
 ## 5. Export to markdown
 

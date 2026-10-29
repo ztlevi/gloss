@@ -41,6 +41,8 @@ const h = (tag, attrs = {}, ...kids) => {
   return e;
 };
 
+const SERVER = window.__GLOSS_SERVER__ || null; // present when the page is served by `gloss serve`
+
 function boot() {
   // Snapshot the untouched source first: Save writes this back (plus comments), never the rendered DOM.
   const pristine = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
@@ -160,7 +162,7 @@ function boot() {
   // true when the write went to a file that was not a Gloss document: a copy, not the page being viewed (already announced)
   const noteSave = (r) => {
     if (r.mode !== 'file') return false;
-    savedName = r.name;
+    savedName = r.path || r.name;   // the server reports the full path; the file API only knows the name
     refreshTitle();
     if (r.exact !== false) return false;
     const k = 'copy:' + r.name;
@@ -174,6 +176,7 @@ function boot() {
     const at = rev;
     const r = await saver.save({ pick });
     if (r.mode === 'cancelled') return;
+    if (r.mode === 'error') { say(`Save failed (${r.error?.message || 'unknown error'}).${SERVER ? ' Is "gloss serve" still running?' : ''}`); return; }
     clearDirty(at);
     autoPaused = false; // a manual save re-arms autosave
     if (!noteSave(r)) {
@@ -186,6 +189,7 @@ function boot() {
   saveBtn.onclick = () => doSave();
   refreshTitle();
   saver.peekName().then((n) => { if (n) { savedName = n; refreshTitle(); } });
+  if (SERVER) { savedName = SERVER.path; refreshTitle(); }
 
   // Save menu: save now, save to a different file, autosave switch
   const saveMenu = h('div', { class: 'gl-menu' });
@@ -201,7 +205,7 @@ function boot() {
     return b;
   };
   saveItem('Save now', 'save-now', 'save', () => doSave());
-  saveItem('Save to a different file…', 'save-pick', 'copy', () => doSave({ pick: true }));
+  if (!SERVER) saveItem('Save to a different file…', 'save-pick', 'copy', () => doSave({ pick: true })); // the server always writes the original file
   const autoItem = saveItem('', 'autosave-toggle', 'check', () => {
     autosaveOn = !autosaveOn;
     try { localStorage.setItem(autoKey, autosaveOn ? '1' : '0'); } catch {}
@@ -238,12 +242,12 @@ function boot() {
         flashSaved();
         if (!noteSave(r)) {
           r.merged ? say(`Autosaved ${r.name || docName()} (merged changes made to the file since it was opened)`)
-            : tellOnce('autosaved', `Autosave is on: changes are saved to ${r.name || docName()} as you make them.`);
+            : tellOnce('autosaved', `Autosave is on: changes are saved to ${r.path || r.name || docName()} as you make them.`);
         }
       } else if (r.mode === 'needs-gesture') tellOnce('gesture', 'Autosave needs your permission to write this file: click Save once.');
       else if (r.mode === 'unsupported') { autoPaused = true; tellOnce('unsupported', 'Autosave is not available in this browser. Save downloads the file.'); }
       else if (r.mode === 'cancelled' || r.mode === 'denied') { autoPaused = true; tellOnce('declined', 'Autosave is off until you click Save.'); }
-      else if (r.mode === 'error') tellOnce('error', `Autosave failed (${r.error?.message || 'unknown error'}). Click Save.`);
+      else if (r.mode === 'error') tellOnce('error', `Autosave failed (${r.error?.message || 'unknown error'}).${SERVER ? ' Is "gloss serve" still running?' : ' Click Save.'}`);
     } finally {
       autoRunning = false;
       if (autoAgain) { autoAgain = false; scheduleAutosave(); }
@@ -265,6 +269,13 @@ function boot() {
     b.onclick = async () => { closeMenu(); try { await fn(); } catch (e) { if (e.name !== 'AbortError') { console.error(e); say('Export failed: ' + e.message); } } };
     items.append(b);
   };
+  if (SERVER) {
+    item('Write .md + images next to the file', 'export-disk', 'download', async () => {
+      const out = await buildExport(root, config);
+      const r = await saver.post('/__gloss/export', { doc: SERVER.doc, md: out.md, mdName: mdName(), exportDir: config.exportDir, images: out.images });
+      say(`Wrote ${r.md}${r.images.length ? ` and ${r.images.length} image(s)` : ''}`);
+    });
+  }
   item('Download as .zip (md + images/)', 'export-zip', 'archive', async () => {
     const out = await buildExport(root, config);
     const enc = new TextEncoder();
@@ -285,8 +296,37 @@ function boot() {
 
   const bar = h('div', { class: 'gl-toolbar', 'data-gloss-ui': '' }, title, h('span', { class: 'gl-spacer' }), ...(tocBtn ? [tocBtn] : []), themeBox, doneBtn, commentsBtn, h('div', { class: 'gl-savegroup' }, saveBtn, saveMenu), menu);
   document.body.prepend(bar);
+  if (SERVER) startServerSync();
   document.body.append(toast);
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); } });
+
+  // ----- live updates when the served file changes on disk (e.g. the AI resolved comments or edited the text) -----
+  function showChangedBanner() {
+    if (document.querySelector('.gl-banner')) return;
+    const reload = h('button', { 'data-act': 'reload' }, 'Reload');
+    reload.onclick = () => location.reload();
+    const dismiss = h('button', { 'data-act': 'dismiss-banner', 'aria-label': 'Dismiss' });
+    dismiss.append(icon('x', 14));
+    dismiss.onclick = () => document.querySelector('.gl-banner')?.remove();
+    document.body.append(h('div', { class: 'gl-banner', 'data-gloss-ui': '', role: 'status' },
+      h('span', null, 'This document was changed on disk.'), reload, dismiss));
+  }
+  function startServerSync() {
+    const query = encodeURIComponent(SERVER.doc);
+    const busy = () => dirty || document.querySelector('.gl-edit-form, .gl-reply-form, .gl-pop.composer') || String(getSelection()).length > 0;
+    let timer;
+    async function onDiskChange(info) {
+      if (info.commentsOnly) {
+        try {
+          const res = await fetch(`/__gloss/comments?doc=${query}`, { credentials: 'same-origin' });
+          if (res.ok && saver.mergeExternal((await res.json()).comments)) say('Comments updated from the file');
+        } catch { /* server gone: nothing to merge */ }
+      } else if (busy()) showChangedBanner();
+      else { say('The document changed on disk. Reloading…'); setTimeout(() => location.reload(), 500); }
+    }
+    const es = new EventSource(`/__gloss/events?doc=${query}`);
+    es.addEventListener('changed', (ev) => { clearTimeout(timer); timer = setTimeout(() => onDiskChange(JSON.parse(ev.data)), 150); });
+  }
 
   // Programmatic surface used by the CLI and tests.
   window.Gloss = {
@@ -299,6 +339,7 @@ function boot() {
     readComments: () => readComments(saver.serialize()),
     isDirty: () => dirty,
     autosave: { get enabled() { return autosaveOn; }, paused: () => autoPaused, flush: runAutosave },
+    server: SERVER && { path: SERVER.path },
     toc: toc && { count: toc.count, active: toc.active },
     motion: { isOff: motion.isOff, progress: motion.progress },
   };

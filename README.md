@@ -26,6 +26,19 @@ For one project only, link into that project's `.claude/skills/gloss` instead.
 
 <p align="center"><img src="docs/screenshots/comments.png" alt="Gloss: a document with its comment sidebar, in the Tokyo Night theme" width="900"></p>
 
+## Review in the browser and save to the original file: `gloss serve` (recommended)
+
+```
+gloss serve docs/design.html --open     # or a folder: gloss serve docs/
+```
+This starts a small server on **127.0.0.1** and opens the document. Every comment you add, edit, reply to, resolve or delete is saved **straight into the original file** after about a second: no file picker, no permission prompts, and it works in any browser. The Save button's tooltip shows the full path it writes to.
+
+- **Live updates.** If the AI (or you, in an editor) changes the file while it is open, resolved/added comments appear in the page immediately; a change to the document text reloads the page, or shows a "Reload" banner if you have unsaved work.
+- **Export to disk.** Export has an extra item, *Write .md + images next to the file*, which writes `doc.md` and `images/fig1-*.png` beside the original.
+- **A folder** shows an index of the Gloss documents in it, each editable.
+- **Safe by default.** It only listens on `127.0.0.1` (there is no `--host` option; to reach it from another machine use an SSH tunnel: `ssh -L 4727:127.0.0.1:4727 <host>`). The URL printed at startup contains a one-time key that is exchanged for an `HttpOnly; SameSite=Strict` cookie, so other web pages and other local processes cannot use it. Requests must come from the page's own origin, only files inside the served folder are reachable (no dotfiles, no symlinks out), and the only things it ever writes are the comments block of a Gloss document and the export files beside it. Serve documents you trust: like any HTML file, a document can contain scripts.
+- Stop it with Ctrl-C. Opening the HTML file directly (`file://`) still works and uses the browser's file access as before.
+
 ## Quick start
 
 ```
@@ -83,7 +96,7 @@ Everything is plain text an AI can write and edit. See [`skills/gloss/SKILL.md`]
 | Tables | Wide tables grow past the reading column (centred, up to the free page width, clear of the contents rail and comment sidebar) and scroll sideways beyond that. Drag the edge of a header cell to resize a column (double-click or Home resets, arrow keys nudge); widths are remembered per document in your browser and never change the file or the markdown export |
 | Comments | Select text → Comment. **Enter** adds it, **Shift+Enter** inserts a new line, **Esc** cancels. Sidebar with resolve / reopen / reply / **edit** / delete (replies are editable too; edited text is marked `edited`). Stored in the HTML as JSON |
 | Addressed | The AI (or you) marks comments done; **Show addressed** toggles them |
-| Save | **Autosave is on by default** (Chrome/Edge): about a second after you add, edit, reply to, resolve or delete a comment, the comments block of the real file is rewritten. The first time, the browser asks which file to write (pick the document itself). **Save** writes on demand; **Save ▾** also offers *Save to a different file…* and an autosave switch. Saving into a *new* file makes a copy and Gloss says so. Elsewhere Save downloads the file. `"autosave": false` turns autosave off |
+| Save | **Best: `gloss serve`**, which saves every comment change straight into the original file in any browser (see above). Without it, in Chrome/Edge **autosave** (on by default) rewrites the comments block of the file you pick the first time; **Save ▾** offers *Save to a different file…* and an autosave switch; elsewhere Save downloads the file. `"autosave": false` turns autosave off |
 | Export | **Export ▸ Download as .zip** (`doc.md` + `images/`), or `gloss export` to write the same files to a folder (default: next to the HTML) |
 
 ## CLI
@@ -94,6 +107,7 @@ gloss figure <doc.html> --from <diagram.html> --id ID [--alt A] [--caption C] [-
 gloss comments <doc.html> [--all] [--json]
 gloss resolve <doc.html> <id...> --note "..." [--by claude] [--reopen]
 gloss export <doc.html> [--out DIR] [--format png|svg] [--name FILE.md] [--reveal]
+gloss serve <doc.html|folder> [--port N] [--open]
 gloss inline <doc.html> [-o out.html]
 ```
 `export` drives headless Chrome through Playwright (system Chrome is used; falls back to Playwright's Chromium).

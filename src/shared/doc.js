@@ -2,6 +2,11 @@
 
 const COMMENTS_RE = /(<script\b[^>]*\sid=["']gloss-comments["'][^>]*>)([\s\S]*?)(<\/script>)/i;
 
+// the document with its comments block removed: tells "only the comments changed" apart from a real edit
+export function stripComments(html) {
+  return html.replace(COMMENTS_RE, '');
+}
+
 export function readComments(html) {
   const m = html.match(COMMENTS_RE);
   if (!m || !m[2].trim()) return [];

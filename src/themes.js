@@ -25,12 +25,12 @@ export const THEMES = {
     'hl-function': '#7aa2f7', 'hl-type': '#2ac3de', 'hl-attr': '#73daca',
   }),
   'tokyo-night-day': t('Tokyo Night Day', false, {
-    bg: '#e1e2e7', fg: '#3760bf', muted: '#536297', accent: '#2e7de9', border: '#c4c8da', surface: '#d5d6db', codebg: '#e9eaee',
+    bg: '#e1e2e7', fg: '#3760bf', muted: '#536297', accent: '#2e7de9', border: '#c4c8da', surface: '#eaebef', codebg: '#e9eaee',
     mark: 'rgba(143,94,21,.25)', 'hl-keyword': '#9854f1', 'hl-string': '#587539', 'hl-number': '#b15c00', 'hl-comment': '#848cb5',
     'hl-function': '#2e7de9', 'hl-type': '#007197', 'hl-attr': '#387068',
   }),
   'ayu-light': t('Ayu Light', false, {
-    bg: '#fcfcfc', fg: '#5c6166', muted: '#70757c', accent: '#d07533', border: '#e7e8e9', surface: '#f3f4f5', codebg: '#f3f4f5',
+    bg: '#fcfcfc', fg: '#5c6166', muted: '#656a71', accent: '#d07533', border: '#e7e8e9', surface: '#f3f4f5', codebg: '#f3f4f5',
     mark: 'rgba(255,204,102,.45)', 'hl-keyword': '#d07533', 'hl-string': '#6f9500', 'hl-number': '#a37acc', 'hl-comment': '#abb0b6',
     'hl-function': '#b68237', 'hl-type': '#399ee6', 'hl-attr': '#55b4d4',
   }),

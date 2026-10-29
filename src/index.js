@@ -346,7 +346,8 @@ function boot() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenu(); closeSaveMenu(); } });
   menu.append(menuBtn, items);
 
-  const bar = h('div', { class: 'gl-toolbar', 'data-gloss-ui': '' }, title, h('span', { class: 'gl-spacer' }), ...(tocBtn ? [tocBtn] : []), themeBox, doneBtn, commentsBtn, h('div', { class: 'gl-savegroup' }, saveBtn, saveMenu), menu);
+  const sep = () => h('span', { class: 'gl-sep', 'aria-hidden': 'true' });   // groups: how it looks | reviewing | the file
+  const bar = h('div', { class: 'gl-toolbar', 'data-gloss-ui': '' }, title, h('span', { class: 'gl-spacer' }), ...(tocBtn ? [tocBtn] : []), themeBox, sep(), doneBtn, commentsBtn, sep(), h('div', { class: 'gl-savegroup' }, saveBtn, saveMenu), menu);
   document.body.prepend(bar);
   if (SERVER) startServerSync();
   document.body.append(toast);

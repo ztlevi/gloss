@@ -77,7 +77,7 @@ test.describe('themes', () => {
     expect(seen.size).toBe(ALL.length);
   });
 
-  test('contrast gate: text >= 4.5:1, muted >= 4.5:1, accent >= 3:1 on every theme background', async ({ page }) => {
+  test('contrast gate: text and muted >= 4.5:1, accent >= 3:1, on the page and on the panel surface of every theme', async ({ page }) => {
     const { file } = scratchDemo();
     await open(page, file);
     const lum = (hex) => {
@@ -88,9 +88,10 @@ test.describe('themes', () => {
     const fails = [];
     for (const id of ALL) {
       await page.selectOption('select[data-act=theme]', id);
-      const v = await page.evaluate(() => { const cs = getComputedStyle(document.documentElement); const g = (k) => cs.getPropertyValue(`--gl-${k}`).trim(); return { bg: g('bg'), fg: g('fg'), muted: g('muted'), accent: g('accent'), codebg: g('codebg'), kw: g('hl-keyword'), str: g('hl-string'), fn: g('hl-function') }; });
+      const v = await page.evaluate(() => { const cs = getComputedStyle(document.documentElement); const g = (k) => cs.getPropertyValue(`--gl-${k}`).trim(); return { bg: g('bg'), fg: g('fg'), muted: g('muted'), accent: g('accent'), codebg: g('codebg'), surface: g('surface'), kw: g('hl-keyword'), str: g('hl-string'), fn: g('hl-function') }; });
       const check = (name, fgc, bgc, min) => { const r = ratio(fgc, bgc); if (r < min) fails.push(`${id}: ${name} ${r.toFixed(2)} < ${min}`); };
       check('fg/bg', v.fg, v.bg, 4.5); check('muted/bg', v.muted, v.bg, 4.5); check('accent/bg', v.accent, v.bg, 3);
+      check('fg/surface', v.fg, v.surface, 4.5); check('muted/surface', v.muted, v.surface, 4.5); check('accent/surface', v.accent, v.surface, 3); // toolbar, comment panel, contents panel
       check('fg/code', v.fg, v.codebg, 4.5); check('keyword/code', v.kw, v.codebg, 3); check('string/code', v.str, v.codebg, 3); check('function/code', v.fn, v.codebg, 3);
     }
     expect(fails).toEqual([]);

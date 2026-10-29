@@ -24,6 +24,12 @@ export function createToc({ root, onScroll, isOff }) {
   const title = document.createElement('div');
   title.className = 'gl-toc-title';
   title.append(icon('list', 14), Object.assign(document.createElement('span'), { textContent: 'Contents' }));
+  const close = document.createElement('button');   // only visible when the rail floats over the page
+  close.className = 'gl-toc-close';
+  close.dataset.act = 'toc-close';
+  close.setAttribute('aria-label', 'Hide contents');
+  close.append(icon('x', 14));
+  title.append(close);
   const ol = document.createElement('ol');
   const links = new Map();
   for (const hd of heads) {

@@ -32,7 +32,8 @@ const columnWidth = (page) => page.evaluate(() => { const c = document.getElemen
 test.describe('wide tables', () => {
   test.use({ viewport: { width: 1500, height: 800 } });
 
-  const rail = async (page) => { const b = await page.locator('.gl-toc').boundingBox(); return b.x + b.width; };
+  // layout position of the rail's right edge (its slide-in animation would make a bounding box wrong for a moment)
+  const rail = (page) => page.locator('.gl-toc').evaluate((e) => e.offsetLeft + e.offsetWidth);
 
   test('a wide table uses all the room between the contents rail and the window edge', async ({ page }) => {
     await open(page, docWithTables());
@@ -115,9 +116,9 @@ test.describe('wide tables', () => {
     await open(page, docWithTables());
     await page.click('button[data-act=comments]');
     await expect(page.locator('.gl-toc')).toBeHidden();
-    const b = await page.locator('.gl-md[data-block=wide] .gl-table-scroll').boundingBox();
-    expect(b.x + b.width).toBeLessThanOrEqual(1500 - 360);
-    expect(b.x).toBeGreaterThanOrEqual(0);
+    const wrap = page.locator('.gl-md[data-block=wide] .gl-table-scroll');
+    await expect.poll(async () => { const b = await wrap.boundingBox(); return Math.round(b.x + b.width); }).toBeLessThanOrEqual(1500 - 360);   // placed on the next frame
+    expect((await wrap.boundingBox()).x).toBeGreaterThanOrEqual(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
@@ -142,6 +143,22 @@ test.describe('wide tables', () => {
     await page.fill('.gl-pop textarea', 'what is T7?');
     await page.locator('.gl-pop textarea').press('Enter');
     expect((await page.evaluate(() => window.Gloss.comments.get().at(-1))).anchor).toMatchObject({ block: 'wide', quote: 'verified (T7)' });
+  });
+});
+
+test.describe('contents rail and tables', () => {
+  test.use({ viewport: { width: 1000, height: 800 } });
+  test('a floating contents panel does not push the table around (it takes no room beside the text)', async ({ page }) => {
+    await open(page, docWithTables());
+    const wrap = page.locator('.gl-md[data-block=wide] .gl-table-scroll');
+    await wrap.scrollIntoViewIfNeeded();
+    const before = await wrap.boundingBox();
+    await page.click('button[data-act=toc]');
+    await expect(page.locator('body')).toHaveClass(/gl-toc-overlay/);
+    await page.waitForTimeout(300);
+    const after = await wrap.boundingBox();
+    expect(Math.round(after.x)).toBe(Math.round(before.x));
+    expect(Math.round(after.width)).toBe(Math.round(before.width));
   });
 });
 
@@ -199,6 +216,58 @@ test.describe('resizable columns', () => {
     await drag(page, 4, 700);
     expect(await scroll.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
+  test('the rightmost column: moving the cursor right never shrinks it, and holding at the edge keeps widening it', async ({ page }) => {
+    await open(page, docWithTables());
+    const last = 6;                                                          // the "Status" column of the 7-column table
+    await ready(page, last, 'wide');
+    const scroll = page.locator('.gl-md[data-block=wide] .gl-table-scroll');
+    await scroll.evaluate((e) => { e.scrollLeft = e.scrollWidth; });         // bring the last column's right edge into view
+    const h = await handle(page, last).boundingBox();
+    const y = h.y + h.height / 2;
+    const w0 = await width(page, last);
+    await page.mouse.move(h.x + h.width / 2, y);
+    await page.mouse.down();
+    const seen = [];
+    for (let dx = 1; dx <= 10; dx += 1) {                                    // creep toward the window edge, sampling the width each step
+      await page.mouse.move(h.x + h.width / 2 + dx, y);
+      seen.push(await width(page, last));
+    }
+    expect(Math.min(...seen), `widths while moving right: ${seen.map(Math.round)}`).toBeGreaterThanOrEqual(w0 - 1);   // never shrinks
+    await page.waitForTimeout(700);                                          // holding the cursor at the edge auto-scrolls and keeps widening
+    const held = await width(page, last);
+    expect(held, 'widened while held at the edge').toBeGreaterThan(w0 + 120);
+    const t = await scroll.evaluate((e) => ({ atEnd: Math.abs(e.scrollLeft + e.clientWidth - e.scrollWidth) < 3 }));
+    expect(t.atEnd).toBe(true);                                              // the handle stays in view while it grows
+    await page.mouse.up();
+    expect(Math.abs((await width(page, last)) - held)).toBeLessThan(2);     // releasing keeps what you got
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
+  test('pulling the cursor back left after widening shrinks the column again (the handle follows the pointer)', async ({ page }) => {
+    await open(page, docWithTables());
+    await ready(page, 6, 'wide');
+    const scroll = page.locator('.gl-md[data-block=wide] .gl-table-scroll');
+    await scroll.evaluate((e) => { e.scrollLeft = e.scrollWidth; });
+    const h = await handle(page, 6).boundingBox();
+    const x = h.x + h.width / 2, y = h.y + h.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 10, y);
+    await page.waitForTimeout(600);
+    const wide = await width(page, 6);
+    await page.mouse.move(x - 150, y, { steps: 8 });
+    const back = await width(page, 6);
+    await page.mouse.up();
+    expect(back).toBeLessThan(wide - 100);
+    expect(back).toBeGreaterThanOrEqual(48);
+  });
+
+  test('a column in a table narrower than its box can be widened by dragging within the box', async ({ page }) => {
+    await open(page, docWithTables());
+    await ready(page, 1, 'details');
+    const before = await width(page, 1, 'details');
+    await drag(page, 1, 90, 'details');
+    expect(Math.abs((await width(page, 1, 'details')) - (before + 90))).toBeLessThan(4);
   });
 
   test('widths are remembered across reloads; double-click resets them', async ({ page }) => {

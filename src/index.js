@@ -129,19 +129,31 @@ function boot() {
   syncDone();
   doneBtn.onclick = () => { comments.setShowDone(!comments.isShowingDone()); syncDone(); };
 
+  // Contents rail. Preference: 'on' (user turned it on), 'off', or auto (null = shown when there is room beside the text).
+  // Turned on explicitly it is always shown: docked when there is room, otherwise floating over the page.
   let tocBtn = null;
   if (toc) {
-    let tocOn = true;
-    try { tocOn = localStorage.getItem('gloss:toc') !== '0'; } catch {}
+    let pref = null;
+    try { const v = localStorage.getItem('gloss:toc'); pref = v === '1' ? 'on' : v === '0' ? 'off' : null; } catch {}
+    const hasRoom = () => innerWidth >= 1280 && !(document.body.classList.contains('gl-sidebar-open') && innerWidth < 1720);
+    const visible = () => pref === 'on' || (pref !== 'off' && hasRoom());
     document.body.classList.add('gl-has-toc');
-    document.body.classList.toggle('gl-toc-on', tocOn);
-    tocBtn = labeled('list', 'Contents', { 'data-act': 'toc', 'aria-pressed': String(tocOn) });
-    tocBtn.onclick = () => {
-      tocOn = !document.body.classList.contains('gl-toc-on');
-      document.body.classList.toggle('gl-toc-on', tocOn);
-      tocBtn.setAttribute('aria-pressed', String(tocOn));
-      try { localStorage.setItem('gloss:toc', tocOn ? '1' : '0'); } catch {}
+    tocBtn = labeled('list', 'Contents', { 'data-act': 'toc', title: 'Show or hide the contents' });
+    const apply = () => {
+      const on = visible(), overlay = on && !hasRoom(), cl = document.body.classList;
+      if (cl.contains('gl-toc-on') !== on) cl.toggle('gl-toc-on', on);
+      if (cl.contains('gl-toc-overlay') !== overlay) cl.toggle('gl-toc-overlay', overlay);
+      tocBtn.setAttribute('aria-pressed', String(on));
     };
+    tocBtn.onclick = () => {
+      pref = visible() ? 'off' : 'on';
+      try { localStorage.setItem('gloss:toc', pref === 'on' ? '1' : '0'); } catch {}
+      apply();
+    };
+    toc.el.querySelector('.gl-toc-close')?.addEventListener('click', () => tocBtn.click());
+    addEventListener('resize', apply);
+    new MutationObserver(apply).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // the comment sidebar opening or closing
+    apply();
   }
 
   let savedTimer;

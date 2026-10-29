@@ -48,7 +48,7 @@ function bounds() {
   if (document.body.classList.contains('gl-sidebar-open') && doc.clientWidth >= 1100) right -= 360; // the sidebar only pushes the page on wide screens
   const toc = document.querySelector('.gl-toc');
   // layout position (offsetLeft/Width), not getBoundingClientRect: the rail slides in with a transform and must not be measured mid-slide
-  if (toc && getComputedStyle(toc).display !== 'none') left = Math.max(left, toc.offsetLeft + toc.offsetWidth + GUTTER);
+  if (toc && getComputedStyle(toc).display !== 'none' && !document.body.classList.contains('gl-toc-overlay')) left = Math.max(left, toc.offsetLeft + toc.offsetWidth + GUTTER);
   return { left, right };
 }
 
@@ -95,8 +95,7 @@ export function initTables(root) {
       // table while it grows, so iterate a few times until the handle really is under the pointer
       const dragTo = (i, target) => {
         const handle = ths[i].querySelector('.gl-col-resize');
-        const bounds = scroll.getBoundingClientRect();
-        const want = Math.min(Math.max(target, bounds.left + 12), bounds.right - 4);
+        const want = target;   // not clamped to the visible box: a column may grow past it (the box then scrolls)
         for (let k = 0; k < 6; k++) {
           const err = want - ths[i].getBoundingClientRect().right;
           if (Math.abs(err) < 0.75) break;
@@ -128,8 +127,24 @@ export function initTables(root) {
           if (!table.classList.contains('gl-table-fixed')) setWidths(table, currentWidths(table)); // freeze first
           document.body.classList.add('gl-resizing');
           h.classList.add('active');
-          const move = (ev) => dragTo(i, ev.clientX);
+          // Holding the pointer near the right edge keeps widening the column and scrolls to keep its handle in view
+          // (the pointer cannot go further than the window edge, so "drag further" would otherwise be impossible).
+          const EDGE = 28;
+          const grab = e.clientX - ths[i].getBoundingClientRect().right;   // where on the handle it was grabbed: keep that offset, no jump
+          let lastX = e.clientX, raf = 0;
+          const edgeDistance = () => lastX - (scroll.getBoundingClientRect().right - EDGE);
+          const move = (ev) => { lastX = ev.clientX; if (edgeDistance() <= 0) dragTo(i, lastX - grab); };
+          const tick = () => {
+            raf = requestAnimationFrame(tick);
+            const d = edgeDistance();
+            if (d <= 0) return;
+            dragTo(i, ths[i].getBoundingClientRect().right + Math.min(24, 4 + d * 0.25));
+            const over = ths[i].getBoundingClientRect().right - (scroll.getBoundingClientRect().right - 4);
+            if (over > 0) scroll.scrollLeft += over;
+          };
+          raf = requestAnimationFrame(tick);
           const up = () => {
+            cancelAnimationFrame(raf);
             h.removeEventListener('pointermove', move);
             h.removeEventListener('pointerup', up);
             h.removeEventListener('pointercancel', up);

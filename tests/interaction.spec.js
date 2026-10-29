@@ -211,23 +211,94 @@ test.describe('table of contents', () => {
     await expect(page.locator('.gl-toc a[aria-current="location"]')).toHaveText('Code and tables');
   });
 
-  test('toolbar toggle hides and restores it (remembered); narrow screens and an open sidebar hide it', async ({ page }) => {
+  const pressed = (page) => page.locator('button[data-act=toc]').getAttribute('aria-pressed');
+  const onTop = (page) => page.locator('.gl-toc').evaluate((e) => { const r = e.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 40); return !!hit && e.contains(hit); });
+
+  test('with room it is shown by itself, docked beside the text; the toggle hides it for good', async ({ page }) => {
     const { file } = scratchDemo();
     await open(page, file);
     const toc = page.locator('.gl-toc');
     await expect(toc).toBeVisible();
+    expect(await pressed(page)).toBe('true');
+    await expect(page.locator('body')).not.toHaveClass(/gl-toc-overlay/);
     await page.click('button[data-act=toc]');
     await expect(toc).toBeHidden();
+    expect(await pressed(page)).toBe('false');
     await page.reload();
     await page.waitForFunction(() => document.documentElement.dataset.glossReady === '1');
-    await expect(toc).toBeHidden();
+    await expect(toc).toBeHidden();                                        // remembered
+    await page.setViewportSize({ width: 1700, height: 800 });
+    await expect(toc).toBeHidden();                                        // an explicit "off" stays off however wide the window is
+  });
+
+  test('in a narrow window it stays out of the way until asked; then it is always shown, floating over the page', async ({ page }) => {
+    const { file } = scratchDemo();
+    await page.setViewportSize({ width: 900, height: 700 });
+    await open(page, file);
+    const toc = page.locator('.gl-toc');
+    await expect(toc).toBeHidden();                                        // auto: no room beside the text, do not cover it
+    expect(await pressed(page)).toBe('false');
+    await page.click('button[data-act=toc]');
+    await expect(toc).toBeVisible();                                       // explicitly on: shown at any width
+    expect(await pressed(page)).toBe('true');
+    await expect(page.locator('body')).toHaveClass(/gl-toc-overlay/);
+    const box = await toc.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(900);
+    expect(box.y + box.height).toBeLessThanOrEqual(700);
+    expect(await toc.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');   // readable over the text
+    await expect.poll(() => onTop(page)).toBe(true);                       // and really on top of it
+    await expect(page.locator('.gl-toc a')).toHaveText(HEADINGS);
+  });
+
+  test('a floating contents panel navigates, stays open, can be closed from its own button, and is remembered', async ({ page }) => {
+    const { file } = scratchDemo();
+    await page.setViewportSize({ width: 800, height: 700 });
+    await open(page, file);
+    await page.click('button[data-act=toc]');
+    await page.click('.gl-toc a:text-is("Reduced motion")');
+    await expect.poll(() => page.evaluate(() => { const t = document.getElementById('h-reduced-motion').getBoundingClientRect().top; return t >= 0 && t < innerHeight; })).toBe(true);
+    await expect(page.locator('.gl-toc')).toBeVisible();                   // still there after using it
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.glossReady === '1');
+    await expect(page.locator('.gl-toc')).toBeVisible();                   // remembered at this width
+    await page.click('.gl-toc button[data-act=toc-close]');
+    await expect(page.locator('.gl-toc')).toBeHidden();
+    expect(await pressed(page)).toBe('false');
+  });
+
+  test('turned on explicitly, it switches between docked and floating as the window changes, and never disappears', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await page.click('button[data-act=toc]');                              // off
+    await page.click('button[data-act=toc]');                              // explicitly on
+    const toc = page.locator('.gl-toc');
+    await expect(toc).toBeVisible();
+    await expect(page.locator('body')).not.toHaveClass(/gl-toc-overlay/);
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await expect(toc).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(/gl-toc-overlay/);
+    await page.setViewportSize({ width: 560, height: 800 });
+    await expect(toc).toBeVisible();
+    expect((await toc.boundingBox()).x + (await toc.boundingBox()).width).toBeLessThanOrEqual(560);
+    await page.setViewportSize({ width: 1500, height: 800 });
+    await expect(toc).toBeVisible();
+    await expect(page.locator('body')).not.toHaveClass(/gl-toc-overlay/);
+  });
+
+  test('with the comment sidebar open there is no room beside the text: auto hides it, the toggle floats it', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    const toc = page.locator('.gl-toc');
+    await expect(toc).toBeVisible();
+    await page.click('button[data-act=comments]');
+    await expect(toc).toBeHidden();                                        // auto: the sidebar took the room
     await page.click('button[data-act=toc]');
     await expect(toc).toBeVisible();
-    await page.click('button[data-act=comments]'); // sidebar would overlap the rail below 1720px
-    await expect(toc).toBeHidden();
-    await page.click('button[data-act=comments]');
-    await page.setViewportSize({ width: 1100, height: 800 });
-    await expect(toc).toBeHidden();
+    await expect(page.locator('body')).toHaveClass(/gl-toc-overlay/);
+    await page.click('button[data-act=comments]');                         // sidebar closed again: docked, still on
+    await expect(toc).toBeVisible();
+    await expect(page.locator('body')).not.toHaveClass(/gl-toc-overlay/);
   });
 
   test('toc:false removes it and the toolbar button; a doc with <2 headings has none', async ({ page }) => {

@@ -22,8 +22,7 @@ body { margin: 0; background: var(--gl-bg); color: var(--gl-fg); padding-top: 44
    contents rail when they are showing); beyond that the table scrolls sideways inside .gl-table-scroll */
 body { --gl-avail: calc(100vw - 48px); --gl-reserve: 0px; }
 @media (min-width: 1100px) { body.gl-sidebar-open { --gl-avail: calc(100vw - 408px); } }
-@media (min-width: 1280px) { body.gl-toc-on:not(.gl-sidebar-open) { --gl-reserve: 472px; } }
-@media (min-width: 1720px) { body.gl-toc-on.gl-sidebar-open { --gl-reserve: 472px; } }
+body.gl-toc-on:not(.gl-toc-overlay) { --gl-reserve: 472px; } /* a docked rail takes room on the left; an overlay does not */
 .gl-table-wrap { display: flex; justify-content: center; margin: 0 0 1em; }
 .gl-table-wrap.gl-fit { justify-content: flex-start; } /* tables.js positions the scroll box itself (margin-left) */
 .gl-table-scroll { flex: 0 0 auto; width: max-content; min-width: 100%; max-width: max(100%, calc(var(--gl-avail) - var(--gl-reserve))); overflow-x: auto; }
@@ -31,6 +30,7 @@ body { --gl-avail: calc(100vw - 48px); --gl-reserve: 0px; }
 /* column resize handles (header row) */
 .gl-md th { position: relative; }
 .gl-col-resize { position: absolute; top: 0; right: -4px; width: 9px; height: 100%; cursor: col-resize; z-index: 2; touch-action: none; }
+.gl-md th:last-child > .gl-col-resize { right: 0; width: 8px; } /* inside the table, so the scroll box does not clip half of it */
 .gl-col-resize::after { content: ""; position: absolute; top: 18%; bottom: 18%; left: 4px; width: 2px; border-radius: 1px; background: var(--gl-accent); opacity: 0; transition: opacity .15s; }
 .gl-md th:hover > .gl-col-resize::after, .gl-col-resize:focus-visible::after, .gl-col-resize.active::after { opacity: .9; }
 .gl-col-resize:focus-visible { outline: none; }
@@ -182,8 +182,14 @@ mark.gl-hl.fresh { animation: gl-pulse 1.2s ease-out; }
 /* table of contents */
 .gl-toc { position: fixed; left: 16px; top: 72px; width: 204px; max-height: calc(100vh - 100px); overflow-y: auto; display: none; z-index: 30;
   font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--gl-muted); animation: gl-toc-in .4s ease both .15s; }
-@media (min-width: 1280px) { body.gl-toc-on .gl-toc { display: block; } body.gl-sidebar-open.gl-toc-on .gl-toc { display: none; } }
-@media (min-width: 1720px) { body.gl-sidebar-open.gl-toc-on .gl-toc { display: block; } }
+/* index.js decides when the rail is shown (body.gl-toc-on) and whether there is room for it beside the text; without room
+   (narrow window, or the comment sidebar open) it floats over the page as a panel (body.gl-toc-overlay). */
+body.gl-toc-on .gl-toc { display: block; }
+body.gl-toc-overlay .gl-toc { left: 12px; top: 56px; width: min(272px, calc(100vw - 24px)); max-height: calc(100vh - 72px); z-index: 45; padding: 12px 10px 12px 6px;
+  background: var(--gl-surface); border: 1px solid var(--gl-border); border-radius: var(--gl-r); box-shadow: 0 12px 32px rgba(0,0,0,.3); }
+.gl-toc-close { display: none; margin-left: auto; padding: 2px 5px; font: inherit; color: var(--gl-muted); background: transparent; border: 1px solid transparent; border-radius: var(--gl-r); cursor: pointer; align-items: center; }
+.gl-toc-close:hover { color: var(--gl-fg); border-color: var(--gl-border); }
+body.gl-toc-overlay .gl-toc-close { display: inline-flex; }
 .gl-toc-title { display: flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: .1em; font-size: 11px; font-weight: 600; margin: 0 0 8px 10px; }
 .gl-toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--gl-border); }
 .gl-toc li { margin: 0; }

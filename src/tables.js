@@ -4,6 +4,7 @@
 // never written into the document, so resizing does not mark the doc as unsaved.
 
 const MIN = 48;
+const GUTTER = 16; // space kept between a wide table and the window edge, the contents rail and the comment sidebar
 const keyOf = (blockId, index) => `gloss:cols:${location.pathname}#${blockId}:${index}`;
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 
@@ -37,6 +38,46 @@ function reset(table, key) {
   for (const h of table.querySelectorAll('.gl-col-resize')) h.setAttribute('aria-valuenow', String(Math.round(h.parentElement.getBoundingClientRect().width)));
 }
 
+// ---------- placing wide tables ----------
+// A table may use all the room between the contents rail (left) and the window edge / comment sidebar (right).
+// It stays centred on the reading column while it fits symmetrically; a wider table slides to the side that has room.
+// CSS cannot know the table's own width, so this is measured here (CSS keeps a centred, capped fallback).
+function bounds() {
+  const doc = document.documentElement;
+  let left = GUTTER, right = doc.clientWidth - GUTTER;
+  if (document.body.classList.contains('gl-sidebar-open') && doc.clientWidth >= 1100) right -= 360; // the sidebar only pushes the page on wide screens
+  const toc = document.querySelector('.gl-toc');
+  // layout position (offsetLeft/Width), not getBoundingClientRect: the rail slides in with a transform and must not be measured mid-slide
+  if (toc && getComputedStyle(toc).display !== 'none') left = Math.max(left, toc.offsetLeft + toc.offsetWidth + GUTTER);
+  return { left, right };
+}
+
+export function fitWrap(wrap) {
+  const scroll = wrap.firstElementChild;
+  if (!scroll) return;
+  const col = wrap.getBoundingClientRect();                  // the wrapper is exactly as wide as the reading column
+  const { left, right } = bounds();
+  scroll.style.maxWidth = `${Math.max(col.width, right - left)}px`;
+  wrap.classList.add('gl-fit');
+  scroll.style.marginLeft = '0px';
+  const w = scroll.getBoundingClientRect().width;
+  const want = Math.min(Math.max(col.left + col.width / 2 - w / 2, left), right - w);
+  scroll.style.marginLeft = `${Math.round(want - col.left)}px`;
+}
+
+function watchLayout(root) {
+  let queued = false;
+  const fitAll = () => root.querySelectorAll('.gl-table-wrap').forEach(fitWrap);
+  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; fitAll(); }); } };
+  const ro = new ResizeObserver(schedule);
+  ro.observe(document.body);                                 // window resizes, the sidebar opening and closing
+  root.querySelectorAll('.gl-table-wrap table').forEach((t) => ro.observe(t)); // column resizes, fonts arriving
+  new MutationObserver(schedule).observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true }); // rail toggled or created
+  addEventListener('resize', schedule);
+  document.fonts?.ready.then(schedule);
+  fitAll();
+}
+
 export function initTables(root) {
   let n = 0;
   for (const block of root.querySelectorAll('.gl-md')) {
@@ -62,6 +103,7 @@ export function initTables(root) {
           const w = currentWidths(table);
           w[i] = Math.max(MIN, Math.round(w[i] + err));
           setWidths(table, w);
+          fitWrap(scroll.parentElement);                  // the table re-centres as it grows: re-place it before measuring again
           if (w[i] === MIN && err < 0) break;
         }
         handle.setAttribute('aria-valuenow', String(Math.round(ths[i].getBoundingClientRect().width)));
@@ -122,4 +164,5 @@ export function initTables(root) {
       } catch {}
     }
   }
+  watchLayout(root);
 }

@@ -32,18 +32,57 @@ const columnWidth = (page) => page.evaluate(() => { const c = document.getElemen
 test.describe('wide tables', () => {
   test.use({ viewport: { width: 1500, height: 800 } });
 
-  test('a wide table grows past the reading column, centred on it, clear of the contents rail', async ({ page }) => {
+  const rail = async (page) => { const b = await page.locator('.gl-toc').boundingBox(); return b.x + b.width; };
+
+  test('a wide table uses all the room between the contents rail and the window edge', async ({ page }) => {
     await open(page, docWithTables());
     const col = await columnWidth(page);
     const wrap = page.locator('.gl-md[data-block=wide] .gl-table-scroll');
     const b = await wrap.boundingBox();
-    expect(b.width).toBeGreaterThan(col + 100);
-    const column = await page.locator('#gloss').boundingBox();
-    expect(Math.abs(b.x + b.width / 2 - (column.x + column.width / 2))).toBeLessThan(2); // centred
-    expect(b.x).toBeGreaterThanOrEqual(236);                                              // right of the contents rail (16 + 204 + gap)
-    expect(b.x + b.width).toBeLessThanOrEqual(1500 - 24);
+    const railRight = await rail(page);
+    expect(b.width).toBeGreaterThan(col + 300);
+    expect(b.x).toBeGreaterThanOrEqual(railRight + 14);                    // clear of the contents rail
+    expect(b.x + b.width).toBeLessThanOrEqual(1500 - 15);                  // up to the window edge (16px gutter)
+    expect(b.width).toBeGreaterThan(1500 - 16 - (railRight + 16) - 4);     // and it really uses that room, not a symmetric half of it
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); // no page-level scrollbar
     expect(await wrap.evaluate((e) => getComputedStyle(e).overflowX)).toBe('auto');
+  });
+
+  test('a table that fits symmetrically stays centred on the reading column', async ({ page }) => {
+    await open(page, docWithTables());
+    await page.evaluate(() => { const t = document.querySelector('.gl-md[data-block=details] table'); t.style.width = '880px'; });
+    const wrap = page.locator('.gl-md[data-block=details] .gl-table-scroll');
+    const column = await page.locator('#gloss').boundingBox();
+    await expect.poll(async () => { const b = await wrap.boundingBox(); return Math.round(b.width) === 880 ? Math.round(Math.abs(b.x + b.width / 2 - (column.x + column.width / 2))) : 999; }).toBeLessThan(2);
+  });
+
+  test('a table wider than the symmetric room slides toward the free side instead of hiding behind the rail', async ({ page }) => {
+    await open(page, docWithTables());
+    await page.evaluate(() => { const t = document.querySelector('.gl-md[data-block=details] table'); t.style.width = '1150px'; });
+    const wrap = page.locator('.gl-md[data-block=details] .gl-table-scroll');
+    const railRight = await rail(page);
+    await expect.poll(async () => { const b = await wrap.boundingBox(); return Math.round(b.width) === 1150 ? Math.round(b.x - railRight) : 999; }).toBe(16);   // pinned one gutter right of the rail
+    const b = await wrap.boundingBox();
+    expect(b.x + b.width).toBeLessThanOrEqual(1500 - 15);
+  });
+
+  test('the table is placed again when the rail is toggled, the window is resized or the sidebar opens', async ({ page }) => {
+    await open(page, docWithTables());
+    const wrap = page.locator('.gl-md[data-block=wide] .gl-table-scroll');
+    const x = async () => Math.round((await wrap.boundingBox()).x);
+    const w = async () => Math.round((await wrap.boundingBox()).width);
+    const withRail = await w();
+    await page.click('button[data-act=toc]');                               // hide the rail: the table may use the left side too
+    await expect.poll(w).toBeGreaterThan(withRail + 150);
+    expect(await x()).toBeLessThan(40);
+    await page.click('button[data-act=toc]');
+    await expect.poll(w).toBe(withRail);
+    await page.setViewportSize({ width: 1000, height: 800 });              // narrower window: rail gone, table uses the whole width
+    await expect.poll(async () => Math.round((await wrap.boundingBox()).x + (await wrap.boundingBox()).width)).toBeGreaterThan(960);
+    await page.setViewportSize({ width: 1500, height: 800 });
+    await expect.poll(w).toBe(withRail);
+    await page.click('button[data-act=comments]');                          // the sidebar takes 360px from the right
+    await expect.poll(async () => { const b = await wrap.boundingBox(); return Math.round(b.x + b.width); }).toBeLessThanOrEqual(1500 - 360);
   });
 
   test('a table with unbreakable content scrolls horizontally and every column is reachable', async ({ page }) => {
@@ -85,9 +124,10 @@ test.describe('wide tables', () => {
   test('on a narrow screen the table stays within the column and scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 700, height: 800 });
     await open(page, docWithTables());
-    const col = await columnWidth(page);
     const wrap = page.locator('.gl-md[data-block=wide] .gl-table-scroll');
-    expect((await wrap.boundingBox()).width).toBeLessThanOrEqual(col + 1);
+    const b = await wrap.boundingBox();
+    expect(b.x).toBeGreaterThanOrEqual(15);                                  // inside the window, one gutter from each edge
+    expect(b.x + b.width).toBeLessThanOrEqual(700 - 15);
     expect(await wrap.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });

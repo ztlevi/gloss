@@ -25,6 +25,7 @@ body { --gl-avail: calc(100vw - 48px); --gl-reserve: 0px; }
 @media (min-width: 1280px) { body.gl-toc-on:not(.gl-sidebar-open) { --gl-reserve: 472px; } }
 @media (min-width: 1720px) { body.gl-toc-on.gl-sidebar-open { --gl-reserve: 472px; } }
 .gl-table-wrap { display: flex; justify-content: center; margin: 0 0 1em; }
+.gl-table-wrap.gl-fit { justify-content: flex-start; } /* tables.js positions the scroll box itself (margin-left) */
 .gl-table-scroll { flex: 0 0 auto; width: max-content; min-width: 100%; max-width: max(100%, calc(var(--gl-avail) - var(--gl-reserve))); overflow-x: auto; }
 .gl-table-scroll > table { margin: 0; }
 /* column resize handles (header row) */
@@ -38,7 +39,7 @@ body.gl-resizing { cursor: col-resize; user-select: none; -webkit-user-select: n
 .gl-table-fixed th, .gl-table-fixed td { min-width: 0; overflow-wrap: anywhere; }
 @media print { .gl-col-resize { display: none; } }
 .gl-table-scroll:focus-visible { outline: 2px solid var(--gl-accent); outline-offset: 2px; }
-@media print { .gl-table-wrap { display: block; } .gl-table-scroll { width: auto; max-width: 100%; overflow: visible; } }
+@media print { .gl-table-wrap { display: block; } .gl-table-scroll { width: auto; max-width: 100% !important; margin-left: 0 !important; overflow: visible; } }
 .gl-md th, .gl-md td { border: 1px solid var(--gl-border); padding: 6px 12px; } .gl-md th { background: var(--gl-surface); }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: .2em 0; }
 .hljs { color: var(--gl-fg); }

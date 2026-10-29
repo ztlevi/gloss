@@ -22,7 +22,7 @@ mkdir -p ~/.claude/skills && ln -s "$PWD/skills/gloss" ~/.claude/skills/gloss
 ```
 For one project only, link into that project's `.claude/skills/gloss` instead.
 
-`dist/` is committed so installs work without a build; run `npm run build` and commit `dist/` after changing `src/` (`npm run check:dist` fails if the committed build is stale).
+The source is TypeScript. `dist/` (the browser runtime `gloss.js` and the compiled CLI/server `cli.mjs`) is committed so installs work without a build and run on plain Node 18+; run `npm run build` and commit `dist/` after changing `src/` (`npm run check:dist` fails if the committed build is stale).
 
 <p align="center"><img src="docs/screenshots/comments.png" alt="Gloss: a document with its comment sidebar, in the Tokyo Night theme" width="900"></p>
 
@@ -132,5 +132,8 @@ gloss inline <doc.html> [-o out.html]
 
 ## Develop / test
 ```
-npm test        # builds, then runs the Playwright suite (69 tests) (system Chrome; GLOSS_BUNDLED=1 for Playwright's Chromium)
+npm run typecheck   # tsc, strict: src/ (browser runtime, CLI, server) and tests/
+npm run build       # esbuild: src/index.ts -> dist/gloss.js, src/cli.ts (+ server) -> dist/cli.mjs
+npm test            # typecheck, build, then the Playwright suite (system Chrome; GLOSS_BUNDLED=1 for Playwright's Chromium)
 ```
+Building and running the scripts needs Node 22.18 or newer (they are TypeScript files run directly); using the installed plugin only needs Node 18. `bin/gloss.mjs` is a thin shim over `dist/cli.mjs`.

@@ -1,0 +1,7 @@
+{
+  // Tests poke at the DOM inside page.evaluate() and assert behaviour right after, so null-checking every querySelector adds noise
+  // without catching anything the assertions would not. Everything else stays strict (notably noImplicitAny).
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "strictNullChecks": false },
+  "include": ["./**/*.ts", "../src/types/*.ts", "../src/types/*.d.ts", "../playwright.config.ts"]
+}

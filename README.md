@@ -130,7 +130,7 @@ gloss inline <doc.html> [-o out.html]
 - The four ported themes load their fonts from Google Fonts only while that theme is selected; offline (or with `"fonts": false`) they fall back to system serif/sans/mono stacks.
 - Diagram fonts (Google Fonts in diagram-design output) need network; offline they fall back to system fonts. Exported images (PNG or SVG) cannot load web fonts, so diagram text in them uses system fonts.
 - Comments anchor by quoted text within a block. If a revision removes the text, the comment shows as *orphaned* rather than being lost.
-- Theme and sidebar preferences are stored in `localStorage` (shared across `file://` docs).
+- Theme and sidebar preferences are stored in `localStorage` (shared across `file://` docs); the theme choice is also mirrored in a cookie so a served doc on another port remembers it.
 
 ## Develop / test
 ```

@@ -188,4 +188,18 @@ test.describe('gloss serve: export to disk and folders', () => {
     expect(commentsOnDisk(a.file).some((c: any) => c.body === 'to B')).toBe(false);
     await ctx.close();
   });
+
+  test('the theme choice follows the reader to another port (cookie fallback for localStorage)', async ({ browser }) => {
+    const a = scratchDemo(), b = scratchDemo();
+    const ctx = await browser.newContext();
+    const pa = await ctx.newPage(), pb = await ctx.newPage();
+    const sa = await startGloss(a.file), sb = await startGloss(b.file);
+    await pa.goto(sa.url);
+    await pa.waitForFunction(() => document.documentElement.dataset.glossReady === '1');
+    await pa.selectOption('select[data-act=theme]', 'nord');
+    await pb.goto(sb.url);                                   // another origin: empty localStorage
+    await pb.waitForFunction(() => document.documentElement.dataset.glossReady === '1');
+    await expect(pb.locator('html')).toHaveAttribute('data-theme', 'nord');
+    await ctx.close();
+  });
 });

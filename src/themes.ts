@@ -267,11 +267,20 @@ export function ensureFonts(config: GlossConfig, id: string) {
 }
 
 const KEY = 'gloss:theme';
+// localStorage belongs to one origin (host + port), so a served doc on a different port, or a different localhost host name,
+// would forget the choice. Cookies are shared across ports on a host, so the choice is mirrored there (served pages only; file:// has no cookies).
+const readCookie = () => document.cookie.split('; ').find((c) => c.startsWith(KEY + '='))?.slice(KEY.length + 1) || '';
+const writeCookie = (v: string) => { try { document.cookie = `${KEY}=${encodeURIComponent(v)}; Max-Age=31536000; Path=/; SameSite=Lax`; } catch {} };
+const savedPref = (): string => {
+  let v = '';
+  try { v = localStorage.getItem(KEY) || ''; } catch {}
+  return v || decodeURIComponent(readCookie());
+};
 const mq = () => window.matchMedia('(prefers-color-scheme: dark)');
 
 export function resolveTheme(config: GlossConfig): { pref: string; id: string } {
   let pref = config.theme || 'auto';
-  try { pref = localStorage.getItem(KEY) || pref; } catch {}
+  pref = savedPref() || pref;
   if (pref !== 'auto' && THEMES[pref]) return { pref, id: pref };
   const id = (mq().matches ? config.darkTheme : config.lightTheme) ?? '';
   return { pref: 'auto', id: THEMES[id] ? id : mq().matches ? 'tokyo-night' : 'atom-one-light' };
@@ -287,6 +296,7 @@ export function applyTheme(config: GlossConfig) {
 
 export function setThemePref(config: GlossConfig, pref: string) {
   try { localStorage.setItem(KEY, pref); } catch {}
+  writeCookie(pref);
   // brief class so colours cross-fade instead of snapping (the stylesheet turns it off under reduced motion)
   const root = document.documentElement;
   root.classList.add('gl-theming');

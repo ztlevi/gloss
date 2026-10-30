@@ -64,7 +64,7 @@ Config (optional) lives in `<script type="application/json" id="gloss-config">`:
 | `scrollReveal` | `true` | blocks fade up as they scroll into view |
 | `autosave` | `true` | save comment changes into the file automatically; `false` means Save only |
 
-Themes (14): light `atom-one-light`, `tokyo-night-day`, `ayu-light`, `paper-and-ink` (serif essay), `emerald-editorial` (navy/emerald magazine), `editorial-tri-tone` (cream, burgundy, section markers), `block-frame` (neobrutalist); dark `atom-one-dark`, `tokyo-night`, `terminal-green` (monospace), `dark-botanical` (elegant serif), `pink-script` (late-night editorial), `8-bit-orbit` (pixel arcade), `cosmic-violet` (grid, stars, gradients). Pick one that fits the document's tone; most load a web font only while selected.
+Themes (19): light `atom-one-light`, `solarized-light` (low-glare cream, long reading), `sepia` (warm serif e-reader), `acario-light` (cool white, red headings), `high-contrast` (black on white), `tokyo-night-day`, `ayu-light`, `terminal-green-light` (monospace, pale green), `paper-and-ink` (serif essay), `emerald-editorial` (navy/emerald magazine), `editorial-tri-tone` (cream, burgundy, section markers); dark `atom-one-dark`, `github-dark`, `nord` (soft arctic), `tokyo-night`, `terminal-green` (monospace), `dark-botanical` (elegant serif), `pink-script` (late-night editorial), `8-bit-orbit` (pixel arcade). For long documents prefer `atom-one-light`, `solarized-light` or `sepia`; reserve the stylised themes for short pieces whose tone calls for them. Most load a web font only while selected; the reading palettes use system fonts only.
 
 ## 3. Diagrams (diagram-design)
 

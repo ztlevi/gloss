@@ -1,6 +1,6 @@
 # Themes
 
-Gloss ships 14 themes. Pick one from the palette menu in the toolbar, or set it for a document:
+Gloss ships 19 themes. Pick one from the palette menu in the toolbar, or set it for a document:
 
 ```json
 <script type="application/json" id="gloss-config">
@@ -38,6 +38,38 @@ Clean white with a warm orange accent.
 
 ![Ayu Light theme](./ayu-light.jpg)
 
+### Acario Light
+
+`acario-light` · System UI fonts
+
+A light mint-green theme: pale green page and panels, near-black text, saturated red headings; colours from the doom-acario-light editor theme by gagbo (doom-themes, MIT).
+
+![Acario Light theme](./acario-light.jpg)
+
+### Solarized Light
+
+`solarized-light` · System UI fonts
+
+Low-glare cream page and muted ink, gentle on the eyes in long reading sessions (text colours darkened slightly from stock Solarized to keep contrast above 4.5:1).
+
+![Solarized Light theme](./solarized-light.jpg)
+
+### Sepia
+
+`sepia` · System serif
+
+Warm e-reader paper with a serif body at 18px and a generous line height.
+
+![Sepia theme](./sepia.jpg)
+
+### High Contrast
+
+`high-contrast` · System UI fonts
+
+Pure black on white with a strong blue accent, for accessibility, projectors and bright rooms.
+
+![High Contrast theme](./high-contrast.jpg)
+
 ### Paper & Ink
 
 `paper-and-ink` · Cormorant Garamond, Source Serif 4
@@ -62,13 +94,13 @@ Cream page with burgundy, butter and pink; numbered § section markers.
 
 ![Editorial Tri-Tone theme](./editorial-tri-tone.jpg)
 
-### BlockFrame
+### Terminal Green Light
 
-`block-frame` · Inter, Space Grotesk
+`terminal-green-light` · JetBrains Mono
 
-Neobrutalist: chunky black borders, hard shadows, yellow title block.
+The terminal look on a pale green page: monospace type, `#` heading markers and a blinking cursor, in dark green on light.
 
-![BlockFrame theme](./block-frame.jpg)
+![Terminal Green Light theme](./terminal-green-light.jpg)
 
 ## Dark
 
@@ -96,6 +128,22 @@ All monospace, green on GitHub-dark, `#` heading markers and a blinking caret.
 
 ![Terminal Green theme](./terminal-green.jpg)
 
+### GitHub Dark
+
+`github-dark` · System UI fonts
+
+GitHub's dark markdown palette with a blue accent.
+
+![GitHub Dark theme](./github-dark.jpg)
+
+### Nord
+
+`nord` · System UI fonts
+
+Cool, soft-contrast arctic dark that avoids the glare of near-black pages.
+
+![Nord theme](./nord.jpg)
+
 ### Dark Botanical
 
 `dark-botanical` · Cormorant, IBM Plex Sans
@@ -119,11 +167,3 @@ Late-night editorial: black, hot pink, film grain and a hairline frame.
 Pixel arcade: neon on navy, hard pixel shadows, dashed rails.
 
 ![8-Bit Orbit theme](./8-bit-orbit.jpg)
-
-### Cosmic Violet
-
-`cosmic-violet` · System UI fonts
-
-Grid and twinkling stars, gradient headings, code panels with traffic-light dots (from a dark slide deck).
-
-![Cosmic Violet theme](./cosmic-violet.jpg)

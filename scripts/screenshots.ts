@@ -91,7 +91,7 @@ const VIEW = { width: 1360, height: 800 };
 {
   // a long page scrolled to a later section: progress bar, contents rail and scroll-spy
   const { ctx, page } = await fresh(VIEW);
-  await useTheme(page, 'cosmic-violet');
+  await useTheme(page, 'tokyo-night');
   await page.evaluate(() => document.getElementById('h-comments')!.scrollIntoView({ behavior: 'instant', block: 'start' }));
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.join(shots, 'contents.png') });

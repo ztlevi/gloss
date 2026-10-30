@@ -63,9 +63,9 @@ test.describe('themes', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'atom-one-light');
   });
 
-  const ALL = ['atom-one-light', 'atom-one-dark', 'tokyo-night', 'tokyo-night-day', 'ayu-light', 'paper-and-ink', 'terminal-green', 'dark-botanical', 'emerald-editorial', 'editorial-tri-tone', 'pink-script', '8-bit-orbit', 'block-frame', 'cosmic-violet'];
+  const ALL = ['atom-one-light', 'atom-one-dark', 'tokyo-night', 'tokyo-night-day', 'ayu-light', 'github-dark', 'acario-light', 'solarized-light', 'sepia', 'nord', 'high-contrast', 'paper-and-ink', 'terminal-green', 'terminal-green-light', 'dark-botanical', 'emerald-editorial', 'editorial-tri-tone', 'pink-script', '8-bit-orbit'];
 
-  test('every theme is offered (grouped light/dark) and each paints a distinct background', async ({ page }) => {
+  test('every theme is offered (grouped light/dark) and each paints a distinct background/text colour pair', async ({ page }) => {
     const { file } = scratchDemo();
     await open(page, file);
     expect(await page.evaluate(() => window.Gloss.themes)).toEqual(ALL);
@@ -73,7 +73,7 @@ test.describe('themes', () => {
     const seen = new Set();
     for (const id of ALL) {
       await page.selectOption('select[data-act=theme]', id);
-      seen.add(await settled(page));
+      seen.add((await settled(page)) + '|' + (await page.evaluate(() => getComputedStyle(document.body).color)));
     }
     expect(seen.size).toBe(ALL.length);
   });
@@ -115,9 +115,9 @@ test.describe('themes', () => {
 
   test('config fonts:false loads no web fonts', async ({ page }) => {
     const { file } = scratchDemo();
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('"theme": "auto"', '"theme": "block-frame", "fonts": false'));
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('"theme": "auto"', '"theme": "solarized-light", "fonts": false'));
     await open(page, file);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'block-frame');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'solarized-light');
     expect(await page.locator('link[id^="gloss-font-"]').count()).toBe(0);
   });
 
@@ -144,7 +144,16 @@ test.describe('themes', () => {
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('.gl-figure-host').shadowRoot.querySelector('.gl-root')).backgroundColor)).toBe('rgb(245, 245, 245)');
   });
 
-  for (const id of ['paper-and-ink', 'terminal-green', 'dark-botanical', 'emerald-editorial', 'editorial-tri-tone', 'pink-script', '8-bit-orbit', 'block-frame', 'cosmic-violet']) {
+  test('pink-script level-2 headings are pink', async ({ page }) => {
+    const { file } = scratchDemo();
+    await open(page, file);
+    await page.selectOption('select[data-act=theme]', 'pink-script');
+    await page.waitForTimeout(600);
+    const [h2, accent] = await page.evaluate(() => [getComputedStyle(document.querySelector('.gl-md h2')).color, (() => { const e = document.createElement('i'); e.style.color = getComputedStyle(document.documentElement).getPropertyValue('--gl-accent'); document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })()]);
+    expect(h2).toBe(accent);
+  });
+
+  for (const id of ['paper-and-ink', 'terminal-green', 'terminal-green-light', 'dark-botanical', 'emerald-editorial', 'editorial-tri-tone', 'pink-script', '8-bit-orbit', 'github-dark', 'acario-light', 'solarized-light', 'sepia', 'nord', 'high-contrast']) {
     test(`comments still anchor correctly under ${id}`, async ({ page }) => {
       const { file } = scratchDemo();
       await open(page, file);

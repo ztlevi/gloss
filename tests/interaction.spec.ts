@@ -147,7 +147,7 @@ test.describe('reduced motion', () => {
     const { file } = scratchDemo();
     withConfig(file, '"animations": false, "fonts": false');
     await open(page, file);
-    for (const id of ['cosmic-violet', 'pink-script', '8-bit-orbit']) {
+    for (const id of ['github-dark', 'pink-script', '8-bit-orbit']) {
       await page.selectOption('select[data-act=theme]', id);
       expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
     }
@@ -352,7 +352,8 @@ test.describe('scroll reveal', () => {
 
   test('revealing does not disturb block transforms set by themes', async ({ page }) => {
     const { file } = scratchDemo();
-    withConfig(file, '"theme": "block-frame", "fonts": false');
+    // a theme (or document style) that rotates a block: the reveal animation must leave that transform alone
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('</head>', '<style>.gl-md h1 { transform: rotate(-1deg); }</style></head>'));
     await page.setViewportSize({ width: 1280, height: 600 });
     await open(page, file);
     const h1 = page.locator('.gl-md h1').first();

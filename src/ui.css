@@ -222,10 +222,9 @@ html:not([data-motion="off"]).gl-theming .gl-toolbar, html:not([data-motion="off
 
 /* ================= design refinements (audited against UI/UX guidance: measure, hierarchy, targets, focus, contrast) ================= */
 /* Reading: a comfortable line length (65-75 characters), balanced headings, rhythm, themed selection. Code, tables and figures keep the full column. */
-:root { --gl-measure: 65ch; }
 html { scroll-padding-top: 64px; }                 /* the sticky toolbar must never cover the focused element or an anchor target */
 ::selection { background: color-mix(in srgb, var(--gl-accent) 30%, transparent); }
-.gl-md :where(p, ul, ol, dl, blockquote):not(.katex-block) { max-width: var(--gl-measure); }
+.gl-md :where(p, ul, ol, dl, blockquote):not(.katex-block) { max-width: var(--gl-measure, max(65ch, 42rem)); }   /* 65 characters, never narrower than 42rem; a theme with a wide (monospace) font sets --gl-measure: none to use the whole column */
 .gl-md :where(h1, h2, h3, h4) { text-wrap: balance; }
 .gl-md :where(p, li, blockquote, dd), figure > figcaption { text-wrap: pretty; }
 .gl-md h1 { letter-spacing: -.02em; line-height: 1.2; }

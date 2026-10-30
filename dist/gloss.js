@@ -485,10 +485,9 @@ html:not([data-motion="off"]).gl-theming .gl-toolbar, html:not([data-motion="off
 
 /* ================= design refinements (audited against UI/UX guidance: measure, hierarchy, targets, focus, contrast) ================= */
 /* Reading: a comfortable line length (65-75 characters), balanced headings, rhythm, themed selection. Code, tables and figures keep the full column. */
-:root { --gl-measure: 65ch; }
 html { scroll-padding-top: 64px; }                 /* the sticky toolbar must never cover the focused element or an anchor target */
 ::selection { background: color-mix(in srgb, var(--gl-accent) 30%, transparent); }
-.gl-md :where(p, ul, ol, dl, blockquote):not(.katex-block) { max-width: var(--gl-measure); }
+.gl-md :where(p, ul, ol, dl, blockquote):not(.katex-block) { max-width: var(--gl-measure, max(65ch, 42rem)); }   /* 65 characters, never narrower than 42rem; a theme with a wide (monospace) font sets --gl-measure: none to use the whole column */
 .gl-md :where(h1, h2, h3, h4) { text-wrap: balance; }
 .gl-md :where(p, li, blockquote, dd), figure > figcaption { text-wrap: pretty; }
 .gl-md h1 { letter-spacing: -.02em; line-height: 1.2; }
@@ -535,6 +534,7 @@ html[data-motion="off"] { scroll-behavior: auto; }
 html[data-motion="off"] .gl-reveal { opacity: 1 !important; translate: none !important; }
 html[data-motion="off"] .gl-progress { transition: none; }
 `;var vt=(e,r,i,s={})=>({label:e,dark:r,v:i,...s}),cn='-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif',Ht="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",_n='"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',En=e=>`https://fonts.googleapis.com/css2?${e.map(r=>"family="+r).join("&")}&display=swap`,wa={heading:`"JetBrains Mono", ${Ht}`,body:`"JetBrains Mono", ${Ht}`,mono:`"JetBrains Mono", ${Ht}`,google:En(["JetBrains+Mono:ital,wght@0,400;0,700;1,400"])},va=`
+& .gl-md { --gl-measure: none; }   /* monospace is wide: use the whole column */
 & body { font-size: 15px; line-height: 1.75; }
 & .gl-md h1::before { content: "# "; color: var(--gl-accent); }
 & .gl-md h2::before { content: "## "; color: var(--gl-accent); }

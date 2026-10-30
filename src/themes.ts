@@ -16,6 +16,7 @@ const MONO_FONTS = {
 };
 // markdown-style headings and a blinking cursor; shared by the dark and light terminal themes
 const TERMINAL_CSS = `
+& .gl-md { --gl-measure: none; }   /* monospace is wide: use the whole column */
 & body { font-size: 15px; line-height: 1.75; }
 & .gl-md h1::before { content: "# "; color: var(--gl-accent); }
 & .gl-md h2::before { content: "## "; color: var(--gl-accent); }

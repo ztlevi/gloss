@@ -65,4 +65,19 @@ test.describe('reading design', () => {
     const hit = await page.evaluate(({ x, y, w }) => document.elementFromPoint(x + w + 8, y)?.className || '', r);
     expect(String(hit)).toContain('gl-toc-edge');
   });
+
+  test('monospace themes use the whole column instead of a narrow measure', async ({ page }) => {
+    await page.setViewportSize({ width: 1360, height: 800 });
+    const { file } = scratchDemo();
+    await open(page, file);
+    const widths = async (id: string) => {
+      await page.selectOption('select[data-act=theme]', id);
+      await page.waitForTimeout(700);
+      return page.evaluate(() => [document.querySelector('.gl-md p').getBoundingClientRect().width, document.querySelector('.gl-md').getBoundingClientRect().width]);
+    };
+    const [p, col] = await widths('terminal-green-light');
+    expect(p).toBeCloseTo(col, 0);
+    const [q, col2] = await widths('atom-one-light');
+    expect(q).toBeLessThan(col2);
+  });
 });

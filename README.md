@@ -9,7 +9,12 @@ AI-authored documents as **one HTML file**: markdown + KaTeX math + diagram-desi
 ```
 npm i -g @ztlevi/gloss
 ```
-This puts `gloss` on your PATH (Node 18+).
+This puts `gloss` on your PATH (Node 18+). Update with `npm i -g @ztlevi/gloss@latest`. The npm package is the CLI; to have Claude Code write and revise docs, also install the skill below.
+
+If npm reports `ETARGET` / `No matching version found` right after a release, its cached package list is stale. Re-check against the public registry:
+```
+npm i -g @ztlevi/gloss@latest --prefer-online --registry=https://registry.npmjs.org/
+```
 
 ## Install the skill (Claude Code)
 
@@ -47,14 +52,23 @@ This starts a small server on **127.0.0.1** and opens the document. Every commen
 - **Safe by default.** It only listens on `127.0.0.1` (there is no `--host` option; to reach it from another machine use an SSH tunnel: `ssh -L 4727:127.0.0.1:4727 <host>`). The URL printed at startup contains a one-time key that is exchanged for an `HttpOnly; SameSite=Strict` cookie, so other web pages and other local processes cannot use it. Requests must come from the page's own origin, only files inside the served folder are reachable (no dotfiles, no symlinks out), and the only things it ever writes are the comments block of a Gloss document and the export files beside it. Serve documents you trust: like any HTML file, a document can contain scripts.
 - Stop it with Ctrl-C. Opening the HTML file directly (`file://`) still works and uses the browser's file access as before.
 
+### Serving from a remote machine
+
+To review a doc that lives on a remote desktop, forward the port when you connect from your own machine:
+```
+ssh -L 4727:127.0.0.1:4727 <remote-host>
+gloss serve docs/design.html            # run this in that SSH session
+```
+Open the printed URL in your local browser. If port 4727 is taken, `serve` picks the next free one; forward that port instead, or choose one with `--port`.
+
 ## Quick start
 
 ```
-npm install && npm run build && npm link   # dist/gloss.js (+ dist/katex/); puts `gloss` on your PATH
+npm i -g @ztlevi/gloss
 gloss new docs/a.html --title "My doc"
-open docs/a.html
+gloss serve docs/a.html --open
 ```
-Try `examples/demo.html` (open comment, addressed comment, math, code, a diagram).
+In a checkout, try `examples/demo.html` (open comment, addressed comment, math, code, a diagram).
 
 ## Screenshots
 
@@ -141,6 +155,8 @@ gloss inline <doc.html> [-o out.html]
 - Theme and sidebar preferences are stored in `localStorage` (shared across `file://` docs); the theme choice is also mirrored in a cookie so a served doc on another port remembers it.
 
 ## Develop / test
+To release a new version, see [RELEASE.md](RELEASE.md).
+
 ```
 npm run typecheck   # tsc, strict: src/ (browser runtime, CLI, server) and tests/
 npm run build       # esbuild: src/index.ts -> dist/gloss.js, src/cli.ts (+ server) -> dist/cli.mjs

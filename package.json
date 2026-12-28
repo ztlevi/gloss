@@ -1,6 +1,6 @@
 {
-  "name": "gloss",
-  "version": "1.0.0",
+  "name": "@ztlevi/gloss",
+  "version": "1.0.1",
   "description": "AI-authored single-file HTML docs with comments, themes, math, and markdown export",
   "type": "module",
   "bin": {
@@ -27,5 +27,17 @@
     "katex": "^0.16.47",
     "markdown-it": "^15.0.3",
     "typescript": "^7.0.2"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "skills"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ztlevi/gloss.git"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

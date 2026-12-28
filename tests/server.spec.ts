@@ -203,3 +203,16 @@ test.describe('gloss serve: export to disk and folders', () => {
     await ctx.close();
   });
 });
+
+test.describe('gloss serve: runtime from the CDN', () => {
+  test('is the default, and falls back to the local copy when the CDN is unreachable', async ({ page }) => {
+    const asked: string[] = [];
+    await page.route('https://cdn.jsdelivr.net/**', (route) => { asked.push(route.request().url()); return route.abort(); });
+    const srv = await startGloss(scratchDemo().file, ['--cdn-default']);
+    await page.goto(srv.url);
+    await page.waitForFunction(() => document.documentElement.dataset.glossReady === '1');
+    expect(asked[0]).toMatch(/\/gh\/ztlevi\/gloss@v[\d.]+\/dist\/gloss\.js$/);
+    await expect(page.locator('script[integrity^="sha384-"]')).toHaveCount(1);
+    await expect(page.locator('#gloss-katex-link')).toHaveAttribute('href', /\/__gloss\/katex\/katex\.min\.css$/);
+  });
+});

@@ -65,10 +65,10 @@ export async function startServer({ target, port = 4727, open = false, cdn, log 
   const queues = new Map<string, Promise<unknown>>();                                    // file -> promise chain, so saves to one file never interleave
   const watchers = new Map<string, Watcher>();                                  // file -> { clients:Set, sans, dirWatcher, timer }
 
-  // --cdn: load the runtime from jsDelivr at a pinned ref. The hash comes from the local build, so the browser refuses
-  // anything else: this script can write to the document.
+  // With `cdn`: load the runtime from jsDelivr at a pinned ref. The hash comes from the local build, so the browser refuses
+  // anything else: this script can write to the document. Offline, or on a hash mismatch, onerror loads the local copy.
   const runtimeTag = cdn
-    ? `<script src="https://cdn.jsdelivr.net/gh/ztlevi/gloss@${cdn}/dist/gloss.js" integrity="sha384-${crypto.createHash('sha384').update(fs.readFileSync(path.join(DIST, 'gloss.js'))).digest('base64')}" crossorigin="anonymous" defer></script>`
+    ? `<script src="https://cdn.jsdelivr.net/gh/ztlevi/gloss@${cdn}/dist/gloss.js" integrity="sha384-${crypto.createHash('sha384').update(fs.readFileSync(path.join(DIST, 'gloss.js'))).digest('base64')}" crossorigin="anonymous" defer onerror="var s=document.createElement('script');s.src='/__gloss/gloss.js';document.head.append(s)"></script>`
     : '<script src="/__gloss/gloss.js" defer></script>';
 
   // ---------- path helpers ----------

@@ -13,7 +13,7 @@ export interface RawResponse { status: number; headers: http.IncomingHttpHeaders
 /** Starts a real `gloss serve` process on a free port and resolves once it printed its URL. */
 export function startGloss(target: string, extraArgs: string[] = [], cliPath: string = CLI): Promise<Srv> {
   return new Promise((resolve, reject) => {
-    const proc = spawn('node', [cliPath, 'serve', target, '--port', '0', ...extraArgs], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const proc = spawn('node', [cliPath, 'serve', target, '--port', '0', ...(extraArgs.includes('--cdn-default') ? [] : ['--no-cdn']), ...extraArgs.filter((a) => a !== '--cdn-default')], { stdio: ['ignore', 'pipe', 'pipe'] });
     procs.add(proc);
     let out = '', err = '';
     const timer = setTimeout(() => reject(new Error('gloss serve did not start: ' + out + err)), 10000);

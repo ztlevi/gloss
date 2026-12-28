@@ -52,7 +52,7 @@ class HttpError extends Error {
 
 export interface ServerHandle { url: string; port: number; root: string; key: string; close: () => Promise<void> }
 
-export async function startServer({ target, port = 4727, open = false, log = () => {} }: { target: string; port?: number; open?: boolean; log?: (msg: string) => void }): Promise<ServerHandle> {
+export async function startServer({ target, port = 4727, open = false, cdn, log = () => {} }: { target: string; port?: number; open?: boolean; cdn?: string; log?: (msg: string) => void }): Promise<ServerHandle> {
   const stat = fs.statSync(target);
   const root = fs.realpathSync(stat.isDirectory() ? target : path.dirname(target));
   const singleDoc = stat.isDirectory() ? null : path.basename(target);
@@ -64,6 +64,12 @@ export async function startServer({ target, port = 4727, open = false, log = () 
   const ownWrites = new Map<string, number>();                                 // file -> mtimeMs of our own last write (suppresses echo events)
   const queues = new Map<string, Promise<unknown>>();                                    // file -> promise chain, so saves to one file never interleave
   const watchers = new Map<string, Watcher>();                                  // file -> { clients:Set, sans, dirWatcher, timer }
+
+  // --cdn: load the runtime from jsDelivr at a pinned ref. The hash comes from the local build, so the browser refuses
+  // anything else: this script can write to the document.
+  const runtimeTag = cdn
+    ? `<script src="https://cdn.jsdelivr.net/gh/ztlevi/gloss@${cdn}/dist/gloss.js" integrity="sha384-${crypto.createHash('sha384').update(fs.readFileSync(path.join(DIST, 'gloss.js'))).digest('base64')}" crossorigin="anonymous" defer></script>`
+    : '<script src="/__gloss/gloss.js" defer></script>';
 
   // ---------- path helpers ----------
   function inside(real: string) { return real === root || real.startsWith(root + path.sep); }
@@ -123,7 +129,7 @@ export async function startServer({ target, port = 4727, open = false, log = () 
     const cfg = JSON.stringify({ doc: '/' + path.relative(root, real).split(path.sep).map(encodeURIComponent).join('/'), path: real, version: 1 }).replace(/</g, '\\u003c');
     const tag = `<script>window.__GLOSS_SERVER__=${cfg}</script>`;
     // the runtime always comes from Gloss itself, whatever (possibly broken) relative path the document uses
-    let out = src.replace(/<script\b[^>]*\ssrc=(["'])[^"']*gloss(?:\.min)?\.js\1[^>]*>\s*<\/script>/i, '<script src="/__gloss/gloss.js" defer></script>');
+    let out = src.replace(/<script\b[^>]*\ssrc=(["'])[^"']*gloss(?:\.min)?\.js\1[^>]*>\s*<\/script>/i, () => runtimeTag);
     out = /<head\b[^>]*>/i.test(out) ? out.replace(/<head\b[^>]*>/i, (m: string) => m + tag) : tag + out;
     return out;
   }

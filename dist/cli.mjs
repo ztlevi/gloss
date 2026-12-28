@@ -84,7 +84,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-async function startServer({ target, port = 4727, open = false, log = () => {
+async function startServer({ target, port = 4727, open = false, cdn, log = () => {
 } }) {
   const stat = fs.statSync(target);
   const root = fs.realpathSync(stat.isDirectory() ? target : path.dirname(target));
@@ -96,6 +96,7 @@ async function startServer({ target, port = 4727, open = false, log = () => {
   const ownWrites = /* @__PURE__ */ new Map();
   const queues = /* @__PURE__ */ new Map();
   const watchers = /* @__PURE__ */ new Map();
+  const runtimeTag = cdn ? `<script src="https://cdn.jsdelivr.net/gh/ztlevi/gloss@${cdn}/dist/gloss.js" integrity="sha384-${crypto.createHash("sha384").update(fs.readFileSync(path.join(DIST, "gloss.js"))).digest("base64")}" crossorigin="anonymous" defer></script>` : '<script src="/__gloss/gloss.js" defer></script>';
   function inside(real) {
     return real === root || real.startsWith(root + path.sep);
   }
@@ -166,7 +167,7 @@ async function startServer({ target, port = 4727, open = false, log = () => {
   function injectServerConfig(src, real) {
     const cfg = JSON.stringify({ doc: "/" + path.relative(root, real).split(path.sep).map(encodeURIComponent).join("/"), path: real, version: 1 }).replace(/</g, "\\u003c");
     const tag = `<script>window.__GLOSS_SERVER__=${cfg}</script>`;
-    let out = src.replace(/<script\b[^>]*\ssrc=(["'])[^"']*gloss(?:\.min)?\.js\1[^>]*>\s*<\/script>/i, '<script src="/__gloss/gloss.js" defer></script>');
+    let out = src.replace(/<script\b[^>]*\ssrc=(["'])[^"']*gloss(?:\.min)?\.js\1[^>]*>\s*<\/script>/i, () => runtimeTag);
     out = /<head\b[^>]*>/i.test(out) ? out.replace(/<head\b[^>]*>/i, (m) => m + tag) : tag + out;
     return out;
   }
@@ -532,8 +533,9 @@ var HELP = `gloss <command>
                                                 mark comments addressed (or reopen them)
   export <doc.html> [--out DIR] [--format svg|png] [--name FILE.md] [--reveal]
                                                 write markdown + images (default: the doc's own directory)
-  serve <doc.html|folder> [--port N] [--open]
+  serve <doc.html|folder> [--port N] [--open] [--cdn [REF]]
                                                 serve on 127.0.0.1 and save comments straight into the original file
+                                                (--cdn: load the runtime from jsDelivr at a pushed tag or commit, default this version's tag)
   inline <doc.html> [-o out.html]               embed runtime + KaTeX so the file works fully offline
 `;
 function parse(argv) {
@@ -773,17 +775,22 @@ ${svg}
   },
   async serve({ pos, flags }) {
     const [target] = pos;
-    if (!target) die("usage: gloss serve <doc.html|folder> [--port N] [--open]");
+    if (!target) die("usage: gloss serve <doc.html|folder> [--port N] [--open] [--cdn [REF]]");
     for (const k of Object.keys(flags)) {
-      if (["port", "open"].includes(k)) continue;
+      if (["port", "open", "cdn"].includes(k)) continue;
       if (/^(host|hostname|bind|address|listen|interface)$/.test(k)) die(`gloss serve listens on 127.0.0.1 only and has no --${k} option. To reach it from another machine, use an SSH tunnel: ssh -L 4727:127.0.0.1:4727 <host>`);
       die(`unknown option --${k}`);
     }
     if (!fs2.existsSync(target)) die(`cannot find ${target}`);
     const port = flags.port === void 0 ? 4727 : Number(flags.port);
     if (!Number.isInteger(port) || port < 0 || port > 65535) die("--port must be a number between 0 and 65535");
+    let cdn;
+    if (flags.cdn) {
+      cdn = flags.cdn === true ? "v" + JSON.parse(read(path2.join(ROOT, "package.json"))).version : flags.cdn;
+      if (!/^[\w.-]+$/.test(cdn)) die("--cdn needs a commit or tag that is on GitHub: --cdn <ref>");
+    }
     const { startServer: startServer2 } = await Promise.resolve().then(() => (init_server(), server_exports));
-    const srv = await startServer2({ target, port, open: !!flags.open, log: (m) => console.error("gloss: " + m) });
+    const srv = await startServer2({ target, port, open: !!flags.open, cdn, log: (m) => console.error("gloss: " + m) });
     console.log(`Gloss is serving ${srv.root}`);
     console.log(`Open: ${srv.url}`);
     console.log("Comments are saved straight into the original file. Press Ctrl-C to stop.");

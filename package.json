@@ -1,6 +1,6 @@
 {
   "name": "gloss",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "AI-authored single-file HTML docs with comments, themes, math, and markdown export",
   "type": "module",
   "bin": {

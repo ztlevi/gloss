@@ -24,8 +24,9 @@ const HELP = `gloss <command>
                                                 mark comments addressed (or reopen them)
   export <doc.html> [--out DIR] [--format svg|png] [--name FILE.md] [--reveal]
                                                 write markdown + images (default: the doc's own directory)
-  serve <doc.html|folder> [--port N] [--open]
+  serve <doc.html|folder> [--port N] [--open] [--cdn [REF]]
                                                 serve on 127.0.0.1 and save comments straight into the original file
+                                                (--cdn: load the runtime from jsDelivr at a pushed tag or commit, default this version's tag)
   inline <doc.html> [-o out.html]               embed runtime + KaTeX so the file works fully offline
 `;
 
@@ -245,17 +246,22 @@ ${svg}
 
   async serve({ pos, flags }) {
     const [target] = pos;
-    if (!target) die('usage: gloss serve <doc.html|folder> [--port N] [--open]');
+    if (!target) die('usage: gloss serve <doc.html|folder> [--port N] [--open] [--cdn [REF]]');
     for (const k of Object.keys(flags)) {
-      if (['port', 'open'].includes(k)) continue;
+      if (['port', 'open', 'cdn'].includes(k)) continue;
       if (/^(host|hostname|bind|address|listen|interface)$/.test(k)) die(`gloss serve listens on 127.0.0.1 only and has no --${k} option. To reach it from another machine, use an SSH tunnel: ssh -L 4727:127.0.0.1:4727 <host>`);
       die(`unknown option --${k}`);
     }
     if (!fs.existsSync(target)) die(`cannot find ${target}`);
     const port = flags.port === undefined ? 4727 : Number(flags.port);
     if (!Number.isInteger(port) || port < 0 || port > 65535) die('--port must be a number between 0 and 65535');
+    let cdn: string | undefined;
+    if (flags.cdn) {
+      cdn = flags.cdn === true ? 'v' + JSON.parse(read(path.join(ROOT, 'package.json'))).version : flags.cdn;
+      if (!/^[\w.-]+$/.test(cdn)) die('--cdn needs a commit or tag that is on GitHub: --cdn <ref>');
+    }
     const { startServer } = await import('./server.ts');
-    const srv = await startServer({ target, port, open: !!flags.open, log: (m: string) => console.error('gloss: ' + m) });
+    const srv = await startServer({ target, port, open: !!flags.open, cdn, log: (m: string) => console.error('gloss: ' + m) });
     console.log(`Gloss is serving ${srv.root}`);
     console.log(`Open: ${srv.url}`);
     console.log('Comments are saved straight into the original file. Press Ctrl-C to stop.');

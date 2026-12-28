@@ -33,6 +33,7 @@ gloss serve docs/design.html --open     # or a folder: gloss serve docs/
 ```
 This starts a small server on **127.0.0.1** and opens the document. Every comment you add, edit, reply to, resolve or delete is saved **straight into the original file** after about a second: no file picker, no permission prompts, and it works in any browser. The Save button's tooltip shows the full path it writes to.
 
+- **CDN runtime (optional).** `gloss serve doc.html --cdn` loads `gloss.js` and KaTeX from jsDelivr at this version's git tag (`--cdn <ref>` picks another tag or commit). The script carries an integrity hash of your local build, so the page will not run a different file. The default, without `--cdn`, works offline.
 - **Live updates.** If the AI (or you, in an editor) changes the file while it is open, resolved/added comments appear in the page immediately; a change to the document text reloads the page, or shows a "Reload" banner if you have unsaved work.
 - **Export to disk.** Export has an extra item, *Write .md + images next to the file*, which writes `doc.md` and `images/fig1-*.png` beside the original.
 - **A folder** shows an index of the Gloss documents in it, each editable.
